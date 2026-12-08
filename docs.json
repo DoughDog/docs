@@ -103,6 +103,29 @@
             ]
           }
         ]
+      },
+      {
+        "tab": "API reference",
+        "openapi": {
+          "source": "api-reference/openapi.json",
+          "directory": "api-reference",
+          "slug": "operationId"
+        },
+        "groups": [
+          {
+            "group": "Start here",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/conventions"
+            ]
+          },
+          {
+            "group": "Changelog",
+            "pages": [
+              "api-reference/changelog"
+            ]
+          }
+        ]
       }
     ]
   },
@@ -128,5 +151,10 @@
       "cursor",
       "vscode"
     ]
+  },
+  "api": {
+    "playground": {
+      "display": "none"
+    }
   }
 }

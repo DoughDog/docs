@@ -1,0 +1,64 @@
+---
+title: "Overview"
+description: "What the Dough Dog API does, and how to make your first calls"
+---
+
+The Dough Dog API lets a helpdesk, an SMS tool, a fulfillment system or your own scripts manage a store's subscriptions. It reads and changes subscriptions with the same rules the customer portal applies. A call that the rules refuse gets a reason code that says why.
+
+Every call goes to one server:
+
+```text
+https://api.doughdog.co/v1
+```
+
+## What you can do
+
+The reference groups the operations by job.
+
+| Job | What it covers | Start with |
+| --- | --- | --- |
+| **Me** | The store, your key, and what your key can do | [`whoami`](/api-reference/me/whoami) |
+| **Find** | Find a customer, then read their subscriptions and orders | [`find_customer`](/api-reference/find/find-customer) |
+| **Next box** | Skip, delay or send the next box now, pause and resume | [`get_next_box`](/api-reference/next-box/get-next-box) |
+| **Swap** | Swap a line of the next box to another variant | [`list_swap_alternatives`](/api-reference/swap/list-swap-alternatives) |
+| **Options** | Keep sizes and preferences current | [`get_subscription_options`](/api-reference/options/get-subscription-options) |
+| **Save or end** | Show the cancel flow, accept a save offer, cancel and reactivate | [`get_cancellation_options`](/api-reference/save-or-cancel/get-cancellation-options) |
+| **Forecast** | Count the boxes shipping in a window of ship dates | [`forecast_shipments`](/api-reference/forecast/forecast-shipments) |
+| **Bulk** | Delay many boxes, or replace a variant across many boxes, at once | [`preview_bulk_delay`](/api-reference/bulk/preview-bulk-delay) |
+
+Each page's URL ends with its operation id in kebab case: `skip_next_box` is at `/api-reference/next-box/skip-next-box`. Operation ids and the job part of each URL never change, so you can link to a page from a macro or a runbook.
+
+## Get a key
+
+Dough Dog issues keys. A key belongs to one store, and the store's admin approves it in writing before we issue it. If you work with several stores, you hold one key per store.
+
+- **Scope.** A key can read (`subscriptions:read`) or read and change (`subscriptions:write`) subscriptions. See [Authentication](/api-reference/conventions#authentication).
+- **Format.** A key starts with `dd_live_`. We show it once, so store it as a secret.
+- **Revocation.** A revoked key stops working within five minutes.
+
+## Make your first calls
+
+There is no test environment for callers. You build against the merchant's live store, so start with calls that change nothing.
+
+<Steps>
+  <Step title="Start with a read-only key">
+    Ask for a key with `subscriptions:read` only. Call [`whoami`](/api-reference/me/whoami) first: it tells you the store, the key's scopes, and the jobs the key can reach.
+
+    ```bash
+    curl https://api.doughdog.co/v1/me \
+      -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+    ```
+
+    Then find a customer and read their subscription and next box. Reads change nothing, so you can try every one of them.
+  </Step>
+  <Step title="Make your first writes against a test subscriber">
+    When your reads work, ask for a key with `subscriptions:write`. Ask the merchant to set up a test subscriber on their own store, and make your first writes against that subscriber only. The merchant sees every effect in their Shopify admin, as they would for a real customer.
+  </Step>
+  <Step title="Handle refusals and retries">
+    Read [Conventions](/api-reference/conventions) before you go live. It covers the error envelope, retries with `Idempotency-Key`, what to do on a `429`, and how the API changes over time.
+  </Step>
+</Steps>
+
+## Stay up to date
+
+The [changelog](/api-reference/changelog) lists every release with its version and date. It also lists every change to the platform's rules.
