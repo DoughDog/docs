@@ -86,7 +86,7 @@ Every error the API returns has one shape:
 }
 ```
 
-- **`code`** is stable, in kebab case. Branch on it.
+- **`code`** is in kebab case and, from version 1.0.0, stable. Branch on it.
 - **`details`** holds the facts a program needs to act, and is part of the contract. Each code documents its own keys.
 - **`message`** is for a person reading a log. It can change, so never branch on it.
 - **`request_id`** is the request's `X-Request-Id`. On a replay, it is the first request's. Quote it to support.
@@ -180,6 +180,8 @@ The rules that allow or refuse an action come from the merchant's settings, the 
 The [changelog](/api-reference/changelog) lists every change to the platform's rules. A merchant changing their own settings isn't listed: the next read shows it.
 
 ## Versions and changes
+
+These commitments bind from version 1.0.0.
 
 `/v1` changes only by adding. Every request that works today keeps working, does the same thing, and gets a response that a caller following this page already handles.
 
