@@ -143,7 +143,7 @@ We keep a key for 24 hours after the last request that ran under it.
 
 What to do on a `503`:
 
-- **`service-unavailable`**: nothing was written. Retry the same request, with the same key, after `Retry-After` seconds.
+- **`service-unavailable`**: a service the request depends on is down. Retry the same request, with the same key, after `Retry-After` seconds.
 - **`outcome-unknown`**: part of the write is done and the rest isn't confirmed. Retry the same request with the same key: it picks up from what was written. The operation's page says what the retry does in each case.
 
 ## Rate limits
