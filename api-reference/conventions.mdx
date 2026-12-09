@@ -87,7 +87,7 @@ Every error the API returns has one shape:
 ```
 
 - **`code`** is in kebab case and, from version 1.0.0, stable. Branch on it.
-- **`details`** holds the facts a program needs to act, and is part of the contract. Each code documents its own keys.
+- **`details`** holds the facts a program needs to act. Each code documents its own keys, which are part of the contract from version 1.0.0.
 - **`message`** is for a person reading a log. It can change, so never branch on it.
 - **`request_id`** is the request's `X-Request-Id`. On a replay, it is the first request's. Quote it to support.
 
@@ -183,7 +183,7 @@ The [changelog](/api-reference/changelog) lists every change to the platform's r
 
 These commitments bind from version 1.0.0.
 
-`/v1` changes only by adding. Every request that works today keeps working, does the same thing, and gets a response that a caller following this page already handles.
+`/v1` changes only by adding. Every request that works on a release keeps working on every later `/v1` release, does the same thing, and gets a response that a caller following this page already handles.
 
 | Additive, ships in `/v1` | Breaking, needs `/v2` |
 | --- | --- |
