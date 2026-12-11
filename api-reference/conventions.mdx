@@ -137,7 +137,7 @@ A retry with the same key and the same request doesn't write again, with one exc
 - **The first request failed with a `5xx`.** No answer was stored, so the same key runs the request again. If the first request's change was made, the retry finds it and answers with the state as it now stands. It doesn't make the change again.
 - **The request is different** (another path or body under the same key). You get `409 idempotency-key-reused`, with the first request's id in `details.original_request_id`. Send a new key.
 
-After any `400` or `403`, send the corrected request with a new key.
+A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404` or a `409`, is stored with its key, so the same key would replay it for 24 hours: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Never switch keys while an earlier attempt under the old key may still be running: after a `5xx` or no answer, retry that key until it answers something other than `409 request-in-progress`. Then read the state before you send under a new key: that attempt may have landed.
 
 We keep a key for 24 hours after the last request that ran under it.
 
@@ -179,7 +179,7 @@ A cursor is opaque and doesn't expire. A cursor the API can't read gets `400 inv
 
 The rules that allow or refuse an action come from the merchant's settings, the platform's rules, inventory and the subscription's state. They change without a new API version, as they do in the customer portal. So read what an operation says is allowed, or handle its refusal. Never hard-code a rule.
 
-The [changelog](/api-reference/changelog) lists every change to the platform's rules. A merchant changing their own settings isn't listed: the next read shows it.
+From version 1.0.0, the [changelog](/api-reference/changelog) lists every change to the platform's rules. A merchant changing their own settings isn't listed: the next read shows it.
 
 ## Versions and changes
 

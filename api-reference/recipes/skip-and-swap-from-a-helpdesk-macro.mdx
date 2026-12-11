@@ -1,0 +1,410 @@
+---
+title: "Skip and swap from a helpdesk macro"
+description: "Let a support agent skip a customer's next box, or swap an item in it, from a helpdesk ticket"
+---
+
+A customer writes to support: "Skip my next box", or "Can I get a different design this month?". This recipe builds a helpdesk macro that answers from the ticket. The macro finds the customer, shows the agent whether a skip or a swap is allowed now, and makes the change as `agent`, for the customer.
+
+The macro makes these calls:
+
+1. [`find_customer`](/api-reference/find/find-customer) finds the customer from the ticket's email.
+2. [`get_next_box`](/api-reference/next-box/get-next-box) reads the next box and what can be done to it now.
+3. [`skip_next_box`](/api-reference/next-box/skip-next-box) skips the box.
+4. [`list_swap_alternatives`](/api-reference/swap/list-swap-alternatives) lists what one item can be swapped to.
+5. [`swap_next_box_item`](/api-reference/swap/swap-next-box-item) swaps the item.
+
+<Note>
+  Every request follows the [conventions](/api-reference/conventions): the `Authorization` header, the `actor` block, the `Idempotency-Key` header and the error envelope. Read that page first.
+</Note>
+
+## Before you start
+
+- **A key with `subscriptions:write`, issued for `agent`.** Call [`whoami`](/api-reference/me/whoami): `key.allowed_initiators` must list `agent`. The three reads need `subscriptions:read` only, so you can build them with a read-only key. See [Make your first calls](/api-reference/overview#make-your-first-calls).
+- **`agent` as the key's default initiator.** `get_next_box` and `list_swap_alternatives` answer for your key's `key.default_initiator`, not for the initiator your macro writes as. When the default is `agent`, what the macro shows the agent is what the write gets.
+- **A test subscriber.** Make your first writes against a test subscriber on the merchant's own store, so the merchant sees every effect in their admin. The API can't undo a skip.
+
+## 1. Find the customer
+
+Find the customer by the email on the ticket:
+
+```bash
+curl "https://api.doughdog.co/v1/customers?email=customer@example.com" \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+```json
+{
+  "customers": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "email": "customer@example.com",
+      "name": "Sam Example",
+      "shopify_customer_id": "1234567890",
+      "subscriptions": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "status": "active",
+          "is_gift": false,
+          "group_id": null,
+          "product_type": {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "Monthly box"
+          },
+          "options": [{ "name": "Size", "value": "Small" }],
+          "next_box": { "ship_date": "2027-01-12", "state": "open" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+The subscription is shortened here: [`find_customer`](/api-reference/find/find-customer) lists every field.
+
+- **`customers`** can hold more than one customer, since an email isn't unique. It's empty when nobody matches. When it doesn't hold exactly one, let the agent pick the customer, or search by `shopify_customer_id` instead.
+- **`subscriptions`** lists every subscription in every status, newest first. When the customer has more than one, let the agent pick the one the ticket is about.
+- **`next_box`** gives a first look: a `projected` box isn't an order yet, so it can't be skipped or swapped. Step 2 says why.
+
+Keep the customer's `id`. The macro passes it as `on_behalf_of_customer_id` when the subscription is a gift.
+
+## 2. Read the next box and decide what to offer
+
+```bash
+curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111/next-box \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+```json
+{
+  "subscription_id": "11111111-1111-4111-8111-111111111111",
+  "order_id": "44444444-4444-4444-8444-444444444444",
+  "exists_as_order": true,
+  "ship_date": "2027-01-12",
+  "state": "open",
+  "picked": true,
+  "group_id": null,
+  "subscription_count": 1,
+  "is_gift": false,
+  "charge_scheduled_at": null,
+  "items": [
+    {
+      "item_id": "55555555-5555-4555-8555-555555555555",
+      "type": "assigned",
+      "quantity": 1,
+      "product": { "id": "66666666-6666-4666-8666-666666666666", "title": "Monthly box - Blue" },
+      "variant": {
+        "id": "gid://shopify/ProductVariant/1111111111",
+        "title": "Small",
+        "sku": "MB-BLUE-S",
+        "option_values": [{ "name": "Size", "value": "Small" }]
+      },
+      "swappable": true
+    }
+  ],
+  "actions": {
+    "skip": { "allowed": true },
+    "swap": {
+      "allowed": true,
+      "details": { "window_closes_at": "2027-01-07T17:00:00.000Z" }
+    }
+  }
+}
+```
+
+`actions` is shortened here: it also holds `delay`, `send_now` and `pause`.
+
+The macro offers an action only when the read allows it:
+
+- **`actions.skip.allowed`** decides whether to offer **Skip**.
+- **`actions.swap.allowed`** decides whether to offer **Swap**. `details.window_closes_at` says until when.
+- **`items[].swappable`** says which items a swap takes. Offer **Swap** on those items only.
+- **`actions.<action>.reason`** comes with an action that isn't allowed. It's the code the write would answer, with `agent` as your key's default initiator, so show the agent why. [Handle a refusal](#handle-a-refusal) says what each code means.
+
+Three fields, and an offer's item, change what the agent should know before a skip:
+
+- **`state`** `projected` means the box isn't an order yet, and isn't a promised shipment. Skip and swap read `no-open-order`, with the date the box is planned for in `details.projected_ship_date`, unless the subscription is cancelled (below), or is a gift you haven't named a customer for.
+- **`subscription_count`** is how many subscriptions have items in the box. A skip cancels the box whole, so when it's more than 1, tell the agent that the skip also cancels the other subscriptions' items. `group_id` isn't `null` when the subscriptions are a group.
+- **`is_gift`** `true` means you must say whom you act for. See [Gifts](#gifts).
+- **An item from an offer** the customer accepted changes what a skip does. See [Offer items and skips](#offer-items-and-skips).
+
+In a group, a cancelled member reads the group's shared box while another member is active, and its skip is allowed: it cancels the box for the whole group. So check the subscription's `status` from step 1: when it's `cancelled`, don't offer **Skip** unless the agent means to cancel the box for the group's active members.
+
+Outside a group, a cancelled subscription usually reads a `projected` box with every action refused. If its box is still an order, skip can still be allowed: offer it only from `actions.skip.allowed`, and tell the agent the subscription is cancelled. A `projected` box reads:
+
+```json
+{
+  "actions": {
+    "skip": { "allowed": false, "reason": "not-active", "details": { "status": "cancelled" } },
+    "swap": { "allowed": false, "reason": "not-active", "details": { "status": "cancelled" } }
+  }
+}
+```
+
+The merchant's portal switches bind `customer` only. When a merchant turns skips off, or hasn't turned swaps on, for their customers, an `agent` can still make them, so support can do what the portal doesn't offer.
+
+### Gifts
+
+On a gift, an `agent` must name the customer it acts for: the gift's owner or its revealed recipient. Pass the customer's `id` from step 1:
+
+- on the reads, as the `on_behalf_of_customer_id` query parameter;
+- on the writes, as `actor.on_behalf_of_customer_id`.
+
+Without it, the gift's actions read `gift-role-required`. A customer who is neither the owner nor the recipient gets `404 not-found`.
+
+A gift is listed under its owner, the person who gave it. When the recipient writes in, `find_customer` with their email doesn't list the gift. Find it through the owner's email instead, and pass the recipient's own customer `id` as `on_behalf_of_customer_id`. A recipient who isn't a customer of the store has no `id`: the agent can act only for the owner.
+
+### Offer items and skips
+
+A skip backs out of any offer on the box, as any skip or order cancel does. When the customer accepted an offer that started a new subscription, and that offer's item is on the box, the skip also cancels that subscription, even when it's the one you skip, and the customer can accept the offer again later, if it's still offered. The exception is an offer subscription that is itself a member of a group: the skip leaves it active, and the offer stays taken. Offer subscriptions usually aren't in a group, even when their item sits on a group's box. A one-time offer's item, such as a free gift, goes with the box, and the customer can take that offer again.
+
+To spot such an item, look for one that reads `swappable: false` although its `type` is one a swap takes, such as `assigned`. Its alternatives answer `409 item-not-swappable` with `details.offer_id`. Before the agent skips a box with such an item, have them tell the customer: "Skipping this box also cancels the subscription that came with your offer."
+
+## 3. Skip the box
+
+A skip names no box: it cancels whichever box is next when it runs. If the box the agent saw was charged in the meantime, or locked while a later order is open, the next box is another one. So before every skip, a retry included, call `get_next_box`, and send the skip only if `order_id` is still the one the agent confirmed. If it isn't, don't send it: show the agent the box you just read. This one check also keeps a retry from skipping a second box.
+
+Send the `actor` block and an `Idempotency-Key`:
+
+```bash
+curl -X POST https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111/next-box/skip \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 9b2e4f6a-1c3d-4e5f-8a7b-6c5d4e3f2a10" \
+  -d '{
+    "actor": { "initiator": "agent", "note": "Ticket 1234: customer asked to skip" }
+  }'
+```
+
+- **`actor.note`** (up to 500 characters) is kept with the skip, for the merchant. Put the ticket's reference in it.
+- **`Idempotency-Key`** is a new random value, such as a UUID, for each skip the agent asks for. Make it when the macro shows the action for this box, not on each click, so a double-click sends the same key. Store it with the ticket, together with the box's `order_id`, so a reload doesn't make a new one. Retry with the same key when you don't know whether the skip finished. When a refusal calls for a new key, replace the stored one too: see [Handle a refusal](#handle-a-refusal) and [Retry safely](#retry-safely).
+
+The skip cancels the box, and any subscription an offer on it started, unless that subscription is in a group. The answer is `200`, with the box that comes next:
+
+```json
+{
+  "next_box": {
+    "subscription_id": "11111111-1111-4111-8111-111111111111",
+    "order_id": null,
+    "exists_as_order": false,
+    "ship_date": "2027-02-12",
+    "state": "projected",
+    "picked": false,
+    "group_id": null,
+    "subscription_count": 1,
+    "is_gift": false,
+    "charge_scheduled_at": null,
+    "items": [],
+    "actions": {
+      "skip": {
+        "allowed": false,
+        "reason": "no-open-order",
+        "details": { "projected_ship_date": "2027-02-12" }
+      },
+      "swap": {
+        "allowed": false,
+        "reason": "no-open-order",
+        "details": { "projected_ship_date": "2027-02-12" }
+      }
+    }
+  }
+}
+```
+
+`actions` is shortened here, as in step 2. Tell the agent the new `ship_date`, and redraw the macro from this `next_box`: here the next box isn't an order yet, so it can't be skipped or swapped either.
+
+## 4. Swap an item
+
+### List the alternatives
+
+Ask for the alternatives of one item of the box: its `item_id` from step 2.
+
+```bash
+curl "https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111/next-box/items/55555555-5555-4555-8555-555555555555/alternatives?limit=3" \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+```json
+{
+  "item_id": "55555555-5555-4555-8555-555555555555",
+  "swap": {
+    "allowed": true,
+    "details": { "window_closes_at": "2027-01-07T17:00:00.000Z" }
+  },
+  "alternatives": [
+    {
+      "variant": {
+        "id": "gid://shopify/ProductVariant/2222222222",
+        "title": "Small",
+        "sku": "MB-GREEN-S",
+        "option_values": [{ "name": "Size", "value": "Small" }]
+      },
+      "product": { "id": "77777777-7777-4777-8777-777777777777", "title": "Monthly box - Green" },
+      "same_product": false,
+      "in_stock": true,
+      "price": { "amount_cents": 2500, "currency_code": "USD" }
+    }
+  ],
+  "next_cursor": "eyJleGFtcGxlIjoiY3Vyc29yIn0"
+}
+```
+
+The list is shortened to one alternative here.
+
+- **`swap`** is the box's swap action, as in step 2. The list is answered `200` even when the swap would be refused, for example with `swap-window-closed`, so check `swap.allowed` before you offer a choice. A box that isn't an order yet, a gift without `on_behalf_of_customer_id` and an item a swap never takes refuse the list itself with a `409`: see [Handle a refusal](#handle-a-refusal).
+- **`alternatives`** are what the customer would be offered in the portal. Show the agent `product.title`, `variant.title` and `price`, and offer only the ones whose `in_stock` is `true`. `price` is `null` when you act for a gift's recipient.
+- **`next_cursor`** gets the next page: pass it as `cursor`. It's `null` on the last page. See [Paging](/api-reference/conventions#paging).
+
+By default the list holds variants that match the subscription's options, such as its size. Pass `fits_subscription=false` to drop that match and add the other products the subscription's swap options offer (none on a gift).
+
+### Swap
+
+Send the chosen `variant.id` as `variant_id`:
+
+```bash
+curl -X POST https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111/next-box/items/55555555-5555-4555-8555-555555555555/swap \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 3c1a7e9d-5b2f-4a8c-9d6e-0f1b2c3d4e5f" \
+  -d '{
+    "actor": { "initiator": "agent", "note": "Ticket 1234: customer chose Green" },
+    "variant_id": "gid://shopify/ProductVariant/2222222222"
+  }'
+```
+
+If you passed `fits_subscription=false` to the list, pass `"fits_subscription": false` here too.
+
+Make the swap's `Idempotency-Key` as you make the skip's: once per swap the agent asks for, not on each click.
+
+The answer is `200`, with the box after the swap:
+
+```json
+{
+  "next_box": {
+    "order_id": "44444444-4444-4444-8444-444444444444",
+    "ship_date": "2027-01-12",
+    "state": "open",
+    "items": [
+      {
+        "item_id": "88888888-8888-4888-8888-888888888888",
+        "type": "swapped",
+        "quantity": 1,
+        "product": { "id": "77777777-7777-4777-8777-777777777777", "title": "Monthly box - Green" },
+        "variant": {
+          "id": "gid://shopify/ProductVariant/2222222222",
+          "title": "Small",
+          "sku": "MB-GREEN-S",
+          "option_values": [{ "name": "Size", "value": "Small" }]
+        },
+        "swappable": true
+      }
+    ],
+    "actions": {
+      "skip": { "allowed": true },
+      "swap": {
+        "allowed": true,
+        "details": { "window_closes_at": "2027-01-07T17:00:00.000Z" }
+      }
+    }
+  }
+}
+```
+
+`next_box` is shortened here. It has the same fields as in step 2.
+
+The swapped item has a **new `item_id`**. The old id is gone: a second swap sent with it gets `404 item-not-found`. Take the item ids from this answer, or read the box again, before the agent swaps again.
+
+The swap changes this box only. To keep the new variant's option, such as a new size, for later boxes too, add `"apply_to_subscription": true`. The option is then checked as [`update_subscription_options`](/api-reference/options/update-subscription-options) checks it, and when that check refuses, nothing is swapped.
+
+## Read again after every write
+
+Each write answers with `next_box`: the box the next write would act on, with its actions answered for the write's own `actor.initiator`. Redraw the macro from it, never from the read you made before the write:
+
+- **After a skip**, the next box is another box, often `projected`, where skip and swap aren't allowed. It reads `not-active` when the skip cancelled this subscription because an offer started it.
+- **After a swap**, the item ids have changed.
+- **After a replayed answer** (`Idempotent-Replayed: true`), the `next_box` is the one from the first request and may be stale. Read the box again instead.
+- **Between any two calls**, the box can change: the customer can act in the portal, the box can be charged, or the swap window can close.
+
+When the agent comes back to a ticket with a skip still without an answer, read the box first. If its `order_id` is still the one stored with the key, retry with that key. If it isn't, don't: the skip landed, or the box moved on. Show the agent the box you just read. If more than 24 hours have passed since the key's first attempt, show the agent the box and let them confirm the skip again, with a new key.
+
+## Handle a refusal
+
+A refused write changes nothing. Branch on `error.code` and `error.details`, never on `error.message`:
+
+```json
+{
+  "error": {
+    "code": "no-open-order",
+    "message": "The action is not allowed: no-open-order.",
+    "details": { "projected_ship_date": "2027-02-12" },
+    "request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+  }
+}
+```
+
+The rules of a skip and a swap:
+
+| Status | `code` | `details` | What the macro does |
+| --- | --- | --- | --- |
+| `409` | `no-open-order` | `projected_ship_date` | The next box isn't an order yet. Tell the agent the date it's planned for. Nothing can be skipped or swapped until it's an order. |
+| `409` | `not-active` | `status` | The subscription isn't active: `status` says what it is, for example `cancelled`. |
+| `409` | `payment-in-flight` | `state`, and `locked_at` on a locked box | A charge is in progress on the box. It can't be changed now. |
+| `409` | `order-not-open` | `state` | The box is processing, shipped or cancelled. Read the box again: the next box may be another one. |
+| `409` | `gift-role-required` | — | A gift, and you didn't name whom you act for. Send `on_behalf_of_customer_id`. See [Gifts](#gifts). |
+| `409` | `gift-not-permitted` | `gift_state`, and `role` when you act for someone | The gift's state, or the role of the customer you act for, doesn't allow this change. |
+| `409` | `swap-window-closed` | `window_closes_at` | Swap only. The box ships too soon to swap, or has no ship date: then `window_closes_at` is absent. |
+| `409` | `inventory-pending` | `item_ids` on a swap, `state` on a skip | An item's inventory is still pending, or, on a skip, the product recovery of a payment moved from another platform is still under review. Try again later. |
+| `409` | `item-not-swappable` | `type`, and `offer_id` for an offer's item | Swap only. This item can't be swapped: an add-on, a free gift or an offer's item, for example. A customer removes an offer's item rather than swap it. |
+| `409` | `variant-not-eligible` | `rule` | Swap only. The variant isn't one the alternatives offer for this item. List the alternatives again. |
+| `409` | `price-mismatch` | — | Swap only, on a gift. The variant's price isn't the item's. Pick another variant. |
+| `409` | `sold-out` | `variant_id` | Swap only. The variant sold out since the list was read. List the alternatives again. |
+| `409` | `order-changed` | — | Swap only. Something else changed the box while the swap ran. Read the box again, then retry with a new key. |
+| `404` | `not-found` | — | No subscription in this store has the id, or `on_behalf_of_customer_id` is neither the owner nor the gift's recipient. |
+| `404` | `item-not-found` | — | Swap only. The box has no item with this id, often because an earlier swap changed it. Read the box again. |
+
+The merchant's switches answer `skip-disabled-by-merchant` and `swap-disabled-by-merchant` to a `customer` only, never to an `agent`.
+
+The request itself:
+
+| Status | `code` | `details` | What the macro does |
+| --- | --- | --- | --- |
+| `400` | `invalid-request` | `issues` | The body is malformed, for example `apply_to_subscription` that isn't `true` or `false`. Fix each field `issues` names. |
+| `400` | `missing-idempotency-key` | — | Add the `Idempotency-Key` header. |
+| `400` | `invalid-option-value`, `invalid-option-name`, `multiple-options-unsupported` | `valid_values`, `valid_names` | Swap with `apply_to_subscription` only. The new variant's option can't be kept on the subscription. Nothing was swapped. Swap without `apply_to_subscription`, or leave it to a person. |
+| `403` | `initiator-not-allowed` | `allowed_initiators` | Your key may not act as `agent`. Ask Dough Dog for a key that can. |
+| `403` | `insufficient-scope` | `required_scope` | Your key can only read. Ask for a key with `subscriptions:write`. |
+| `409` | `idempotency-key-reused` | `original_request_id` | You used this key for a different request, for example another variant. Send a new key. |
+| `409` | `request-in-progress` | `retry_after_seconds` | A request with this key is still running. Wait `Retry-After` seconds, then retry the same request with the same key. |
+
+A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404` or a `409`, is stored with its key, so the same key would replay it for 24 hours: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Never switch keys while an earlier attempt under the old key may still be running: after a `5xx` or no answer, retry that key until it answers something other than `409 request-in-progress`. Treat a code that isn't in these tables by its status: an unknown `409` is still a refusal.
+
+The reads refuse less:
+
+- **`find_customer`** answers `400` when the lookup is malformed: `lookup-param-required` with neither `email` nor `shopify_customer_id`, `lookup-ambiguous` with both, and `invalid-request` for an empty email or a malformed Shopify id.
+- **`get_next_box`** answers `404 not-found` as the writes do.
+- **`list_swap_alternatives`** answers `no-open-order`, `gift-role-required` and `item-not-swappable` as the swap does, `404 not-found` as `get_next_box` does, `404 item-not-found` for an item the box doesn't have, and `400 invalid-cursor` for a cursor it can't read.
+
+A key that the gateway refuses gets a `401` or `403` with a `{"message": "..."}` body and no `error.code`. Nothing ran: once the key works, retry with the same `Idempotency-Key`. See [Refused at the gateway](/api-reference/conventions#refused-at-the-gateway).
+
+## Retry safely
+
+Retry with the **same** `Idempotency-Key` and the same body when you don't know whether a write finished: after a `5xx`, a timeout or a dropped connection. Before you retry a skip, read the box as in [step 3](#3-skip-the-box).
+
+- **The first request finished.** You get its stored answer, with `Idempotent-Replayed: true`. Its `next_box` is from the first request, so read the box again before you redraw the macro.
+- **The first request is still running.** You get `409 request-in-progress`. Retry after `Retry-After` seconds.
+- **The first request's change was made.** The retry finds it and answers `200` with the box as it stands. It doesn't make the change again.
+- **`429`.** The gateway refused the request before anything ran. Back off, starting at 1 second and doubling up to 30 seconds, with jitter. See [Rate limits](/api-reference/conventions#rate-limits).
+
+On a `503`:
+
+- **`outcome-unknown`.** The skip or the swap may have been made, or a swap may still be running, and the box after it couldn't be read. Retry with the same key. If a swap keeps answering `outcome-unknown`, its inventory outcome is uncertain and support must close it: quote the `request_id` to support.
+- **`service-unavailable`.** Nothing was skipped. Retry after `Retry-After` seconds. Nothing was swapped either, with one rare exception: the database made the swap and its reply was lost. A timeout can hide that `503` too, so before you retry a swap, read the box. If the item is gone and the box holds the chosen variant in its place, the swap landed: don't retry. If you sent `apply_to_subscription: true`, the option may not have been kept: check it, and set it with [`update_subscription_options`](/api-reference/options/update-subscription-options) if needed.
+
+We keep a key for 24 hours after the last request that ran under it.
+
+## Next steps
+
+- [Conventions](/api-reference/conventions): headers, errors, retries and the gateway's responses
+- [`get_next_box`](/api-reference/next-box/get-next-box)
+- [`skip_next_box`](/api-reference/next-box/skip-next-box)
+- [`list_swap_alternatives`](/api-reference/swap/list-swap-alternatives)
+- [`swap_next_box_item`](/api-reference/swap/swap-next-box-item)
