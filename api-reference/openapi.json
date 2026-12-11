@@ -2501,7 +2501,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The offer may have been taken, and the subscription could not be read after it. Retry with the same `Idempotency-Key`: once the offer is recorded, the retry answers with it and does not take a second one.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -2526,21 +2526,41 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `service-unavailable`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `outcome-unknown`, `service-unavailable`.",
 													"x-extensible-enum": [
+														"outcome-unknown",
 														"service-unavailable"
 													]
 												},
 												"details": {
-													"type": "object",
-													"properties": {
-														"retry_after_seconds": {
-															"type": "integer",
-															"description": "How long to wait before retrying, as in `Retry-After`."
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"retry_with_same_key": {
+																	"type": "boolean",
+																	"enum": [
+																		true
+																	],
+																	"description": "Retry with the same `Idempotency-Key`."
+																}
+															},
+															"required": [
+																"retry_with_same_key"
+															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"retry_after_seconds": {
+																	"type": "integer",
+																	"description": "How long to wait before retrying, as in `Retry-After`."
+																}
+															},
+															"required": [
+																"retry_after_seconds"
+															]
 														}
-													},
-													"required": [
-														"retry_after_seconds"
 													],
 													"description": "For programs, and part of the contract: each code's keys are documented with it."
 												},
@@ -2566,6 +2586,18 @@
 									]
 								},
 								"examples": {
+									"outcome-unknown": {
+										"value": {
+											"error": {
+												"code": "outcome-unknown",
+												"details": {
+													"retry_with_same_key": true
+												},
+												"message": "The save offer may have been taken, and the subscription could not be read after it. Retry with the same Idempotency-Key.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
 									"service-unavailable": {
 										"value": {
 											"error": {
@@ -3406,7 +3438,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: The operation could not be queued, so it was taken back; or a service the request depends on is down. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The operation may have been started, and it could not be read back or queued. Retry with the same `Idempotency-Key`: once the operation is stored, the retry answers it, queued, and starts no second one.\n\n`service-unavailable`: The operation could not be queued, so it was taken back; or a service the request depends on is down. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -3431,21 +3463,41 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `service-unavailable`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `outcome-unknown`, `service-unavailable`.",
 													"x-extensible-enum": [
+														"outcome-unknown",
 														"service-unavailable"
 													]
 												},
 												"details": {
-													"type": "object",
-													"properties": {
-														"retry_after_seconds": {
-															"type": "integer",
-															"description": "How long to wait before retrying, as in `Retry-After`."
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"retry_with_same_key": {
+																	"type": "boolean",
+																	"enum": [
+																		true
+																	],
+																	"description": "Retry with the same `Idempotency-Key`."
+																}
+															},
+															"required": [
+																"retry_with_same_key"
+															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"retry_after_seconds": {
+																	"type": "integer",
+																	"description": "How long to wait before retrying, as in `Retry-After`."
+																}
+															},
+															"required": [
+																"retry_after_seconds"
+															]
 														}
-													},
-													"required": [
-														"retry_after_seconds"
 													],
 													"description": "For programs, and part of the contract: each code's keys are documented with it."
 												},
@@ -3471,6 +3523,18 @@
 									]
 								},
 								"examples": {
+									"outcome-unknown": {
+										"value": {
+											"error": {
+												"code": "outcome-unknown",
+												"details": {
+													"retry_with_same_key": true
+												},
+												"message": "The bulk operation may have been started, and it could not be confirmed. Retry with the same Idempotency-Key.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
 									"service-unavailable": {
 										"value": {
 											"error": {
@@ -4311,7 +4375,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: The operation could not be queued, so it was taken back; or a service the request depends on is down. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The operation may have been started, and it could not be read back or queued. Retry with the same `Idempotency-Key`: once the operation is stored, the retry answers it, queued, and starts no second one.\n\n`service-unavailable`: The operation could not be queued, so it was taken back; or a service the request depends on is down. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -4336,21 +4400,41 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `service-unavailable`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `outcome-unknown`, `service-unavailable`.",
 													"x-extensible-enum": [
+														"outcome-unknown",
 														"service-unavailable"
 													]
 												},
 												"details": {
-													"type": "object",
-													"properties": {
-														"retry_after_seconds": {
-															"type": "integer",
-															"description": "How long to wait before retrying, as in `Retry-After`."
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"retry_with_same_key": {
+																	"type": "boolean",
+																	"enum": [
+																		true
+																	],
+																	"description": "Retry with the same `Idempotency-Key`."
+																}
+															},
+															"required": [
+																"retry_with_same_key"
+															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"retry_after_seconds": {
+																	"type": "integer",
+																	"description": "How long to wait before retrying, as in `Retry-After`."
+																}
+															},
+															"required": [
+																"retry_after_seconds"
+															]
 														}
-													},
-													"required": [
-														"retry_after_seconds"
 													],
 													"description": "For programs, and part of the contract: each code's keys are documented with it."
 												},
@@ -4376,6 +4460,18 @@
 									]
 								},
 								"examples": {
+									"outcome-unknown": {
+										"value": {
+											"error": {
+												"code": "outcome-unknown",
+												"details": {
+													"retry_with_same_key": true
+												},
+												"message": "The bulk operation may have been started, and it could not be confirmed. Retry with the same Idempotency-Key.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
 									"service-unavailable": {
 										"value": {
 											"error": {
@@ -5172,7 +5268,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -6255,7 +6351,7 @@
 						}
 					},
 					"503": {
-						"description": "`outcome-unknown`: The cancel stopped partway, on one subscription or on some of a group's members. The same `Idempotency-Key` finishes it.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The cancel stopped partway, on one subscription or on some of a group's members, or it may have landed and the subscription could not be read after it. The same `Idempotency-Key` finishes it, or answers it.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -7407,7 +7503,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The change may have been made, and the box after it could not be read. Retry with the same `Idempotency-Key`: once the change is recorded, the retry answers with the box after it and does not make the change again.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -7432,21 +7528,41 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `service-unavailable`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `outcome-unknown`, `service-unavailable`.",
 													"x-extensible-enum": [
+														"outcome-unknown",
 														"service-unavailable"
 													]
 												},
 												"details": {
-													"type": "object",
-													"properties": {
-														"retry_after_seconds": {
-															"type": "integer",
-															"description": "How long to wait before retrying, as in `Retry-After`."
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"retry_with_same_key": {
+																	"type": "boolean",
+																	"enum": [
+																		true
+																	],
+																	"description": "Retry with the same `Idempotency-Key`."
+																}
+															},
+															"required": [
+																"retry_with_same_key"
+															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"retry_after_seconds": {
+																	"type": "integer",
+																	"description": "How long to wait before retrying, as in `Retry-After`."
+																}
+															},
+															"required": [
+																"retry_after_seconds"
+															]
 														}
-													},
-													"required": [
-														"retry_after_seconds"
 													],
 													"description": "For programs, and part of the contract: each code's keys are documented with it."
 												},
@@ -7472,6 +7588,18 @@
 									]
 								},
 								"examples": {
+									"outcome-unknown": {
+										"value": {
+											"error": {
+												"code": "outcome-unknown",
+												"details": {
+													"retry_with_same_key": true
+												},
+												"message": "The change may have been made, and the box after it could not be read. Retry with the same Idempotency-Key.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
 									"service-unavailable": {
 										"value": {
 											"error": {
@@ -13147,7 +13275,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The options may have been changed, and the subscription could not be read after it. Retry with the same `Idempotency-Key`: it writes the same options again and starts no second re-pick.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -13172,21 +13300,41 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `service-unavailable`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `outcome-unknown`, `service-unavailable`.",
 													"x-extensible-enum": [
+														"outcome-unknown",
 														"service-unavailable"
 													]
 												},
 												"details": {
-													"type": "object",
-													"properties": {
-														"retry_after_seconds": {
-															"type": "integer",
-															"description": "How long to wait before retrying, as in `Retry-After`."
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"retry_with_same_key": {
+																	"type": "boolean",
+																	"enum": [
+																		true
+																	],
+																	"description": "Retry with the same `Idempotency-Key`."
+																}
+															},
+															"required": [
+																"retry_with_same_key"
+															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"retry_after_seconds": {
+																	"type": "integer",
+																	"description": "How long to wait before retrying, as in `Retry-After`."
+																}
+															},
+															"required": [
+																"retry_after_seconds"
+															]
 														}
-													},
-													"required": [
-														"retry_after_seconds"
 													],
 													"description": "For programs, and part of the contract: each code's keys are documented with it."
 												},
@@ -13212,6 +13360,18 @@
 									]
 								},
 								"examples": {
+									"outcome-unknown": {
+										"value": {
+											"error": {
+												"code": "outcome-unknown",
+												"details": {
+													"retry_with_same_key": true
+												},
+												"message": "The options may have been changed, and the subscription could not be read after it. Retry with the same Idempotency-Key.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
 									"service-unavailable": {
 										"value": {
 											"error": {
@@ -17657,7 +17817,7 @@
 						}
 					},
 					"503": {
-						"description": "`outcome-unknown`: Part of the change is written and the rest is not confirmed. The same `Idempotency-Key` runs the write again on what is left.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The change, or part of it, may have been made, and the rest is not confirmed. Retry with the same `Idempotency-Key`: it finishes what is left, or answers with what was already made.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -20346,7 +20506,7 @@
 						}
 					},
 					"503": {
-						"description": "`outcome-unknown`: A group reactivation stopped partway. The same `Idempotency-Key` reactivates only the members still cancelled.\n\n`service-unavailable`: Shopify failed on the contract, which comes before anything of the reactivation is written; or a service the request depends on is down. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: A group reactivation stopped partway, or the reactivation may have landed and the subscription could not be read after it. The same `Idempotency-Key` reactivates only the members still cancelled, or answers the reactivation.\n\n`service-unavailable`: Shopify failed on the contract, which comes before anything of the reactivation is written; or a service the request depends on is down. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -21414,7 +21574,7 @@
 						}
 					},
 					"503": {
-						"description": "`outcome-unknown`: A group resume stopped partway. The same `Idempotency-Key` restarts only the members still paused.\n\n`service-unavailable`: Shopify failed on the contract activation, which comes before anything of the resume is written; or a service the request depends on is down. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: A group resume stopped partway, or the resume may have landed and the subscription could not be read after it. The same `Idempotency-Key` restarts only the members still paused, or answers the resume.\n\n`service-unavailable`: Shopify failed on the contract activation, which comes before anything of the resume is written; or a service the request depends on is down. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -22587,7 +22747,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: Shopify did not answer its reads of the contract and the billing cycles, which come before the box is changed; or a service the request depends on is down. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The change may have been made, and the box after it could not be read. Retry with the same `Idempotency-Key`: once the change is recorded, the retry answers with the box after it and does not make the change again.\n\n`service-unavailable`: Shopify did not answer its reads of the contract and the billing cycles, which come before the box is changed; or a service the request depends on is down. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -22612,21 +22772,41 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `service-unavailable`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `outcome-unknown`, `service-unavailable`.",
 													"x-extensible-enum": [
+														"outcome-unknown",
 														"service-unavailable"
 													]
 												},
 												"details": {
-													"type": "object",
-													"properties": {
-														"retry_after_seconds": {
-															"type": "integer",
-															"description": "How long to wait before retrying, as in `Retry-After`."
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"retry_with_same_key": {
+																	"type": "boolean",
+																	"enum": [
+																		true
+																	],
+																	"description": "Retry with the same `Idempotency-Key`."
+																}
+															},
+															"required": [
+																"retry_with_same_key"
+															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"retry_after_seconds": {
+																	"type": "integer",
+																	"description": "How long to wait before retrying, as in `Retry-After`."
+																}
+															},
+															"required": [
+																"retry_after_seconds"
+															]
 														}
-													},
-													"required": [
-														"retry_after_seconds"
 													],
 													"description": "For programs, and part of the contract: each code's keys are documented with it."
 												},
@@ -22652,6 +22832,18 @@
 									]
 								},
 								"examples": {
+									"outcome-unknown": {
+										"value": {
+											"error": {
+												"code": "outcome-unknown",
+												"details": {
+													"retry_with_same_key": true
+												},
+												"message": "The change may have been made, and the box after it could not be read. Retry with the same Idempotency-Key.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
 									"service-unavailable": {
 										"value": {
 											"error": {
@@ -23585,7 +23777,7 @@
 						}
 					},
 					"503": {
-						"description": "`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The change may have been made, and the box after it could not be read. Retry with the same `Idempotency-Key`: once the change is recorded, the retry answers with the box after it and does not make the change again.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -23610,21 +23802,41 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `service-unavailable`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `outcome-unknown`, `service-unavailable`.",
 													"x-extensible-enum": [
+														"outcome-unknown",
 														"service-unavailable"
 													]
 												},
 												"details": {
-													"type": "object",
-													"properties": {
-														"retry_after_seconds": {
-															"type": "integer",
-															"description": "How long to wait before retrying, as in `Retry-After`."
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"retry_with_same_key": {
+																	"type": "boolean",
+																	"enum": [
+																		true
+																	],
+																	"description": "Retry with the same `Idempotency-Key`."
+																}
+															},
+															"required": [
+																"retry_with_same_key"
+															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"retry_after_seconds": {
+																	"type": "integer",
+																	"description": "How long to wait before retrying, as in `Retry-After`."
+																}
+															},
+															"required": [
+																"retry_after_seconds"
+															]
 														}
-													},
-													"required": [
-														"retry_after_seconds"
 													],
 													"description": "For programs, and part of the contract: each code's keys are documented with it."
 												},
@@ -23650,6 +23862,18 @@
 									]
 								},
 								"examples": {
+									"outcome-unknown": {
+										"value": {
+											"error": {
+												"code": "outcome-unknown",
+												"details": {
+													"retry_with_same_key": true
+												},
+												"message": "The change may have been made, and the box after it could not be read. Retry with the same Idempotency-Key.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
 									"service-unavailable": {
 										"value": {
 											"error": {
@@ -24850,7 +25074,7 @@
 						}
 					},
 					"503": {
-						"description": "`outcome-unknown`: The swap with this `Idempotency-Key` is still running, or its inventory outcome is uncertain and support must close it. Retry with the same key.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds.",
+						"description": "`outcome-unknown`: The swap with this `Idempotency-Key` is still running, its inventory outcome is uncertain and support must close it, or it landed and the box after it could not be read. Retry with the same key.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
