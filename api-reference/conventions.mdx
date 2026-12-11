@@ -98,7 +98,7 @@ Every error the API returns has one shape:
 | `404` | What the request names isn't found for this store |
 | `409` | The rules refuse the action, or the `Idempotency-Key` conflicts. The code says why |
 | `500` | Something failed on our side (`internal-error`). Quote the `request_id` to support |
-| `503` | A service is down (`service-unavailable`), or a write stopped partway (`outcome-unknown`). See [Retries and idempotency](#retries-and-idempotency) |
+| `503` | A service is down (`service-unavailable`), or a write may have been made, in whole or in part, and isn't confirmed (`outcome-unknown`). See [Retries and idempotency](#retries-and-idempotency) |
 
 Each operation's page lists the codes it can return under each status.
 
@@ -130,11 +130,11 @@ To tell a gateway `403` from the API's, look at the body: only the API's `403` h
 
 Send an `Idempotency-Key` header on every write. A write without one gets `400 missing-idempotency-key`. The bulk previews change no subscription, so they take no key. Use a new random value, such as a UUID, for each write you intend, at most 255 characters.
 
-A retry with the same key and the same request doesn't write again:
+A retry with the same key and the same request doesn't write again, with one exception under `service-unavailable` below:
 
 - **The first request finished.** You get its stored answer, a refusal included, with `Idempotent-Replayed: true`.
 - **The first request is still running.** You get `409 request-in-progress`. Retry the same request after `Retry-After` seconds.
-- **The first request failed with a `5xx`.** No answer was stored, so the same key runs the request again. If the first request's change was made, the retry finds it and answers with the state as it now stands. It doesn't make the change again. The one exception is under `service-unavailable` below.
+- **The first request failed with a `5xx`.** No answer was stored, so the same key runs the request again. If the first request's change was made, the retry finds it and answers with the state as it now stands. It doesn't make the change again.
 - **The request is different** (another path or body under the same key). You get `409 idempotency-key-reused`, with the first request's id in `details.original_request_id`. Send a new key.
 
 After any `400` or `403`, send the corrected request with a new key.
@@ -143,10 +143,10 @@ We keep a key for 24 hours after the last request that ran under it.
 
 What to do on a `503`:
 
-- **`service-unavailable`**: a service the request depends on is down, and the change wasn't made. Retry the same request, with the same key, after `Retry-After` seconds.
+- **`service-unavailable`**: a service the request depends on is down, and the change wasn't made. Retry the same request, with the same key, after `Retry-After` seconds. Check the exception below first.
 
-  One rare exception: the database made the change and its reply was lost. The retry doesn't find that change, so it makes it again or is refused by the state the change left. Each write this can happen on says so in its `503` description. On those writes, read the state before you retry when a second change would matter, such as a second charge from [`send_next_box_now`](/api-reference/next-box/send-next-box-now).
-- **`outcome-unknown`**: the change, or part of it, may have been made, and the rest isn't confirmed. Retry the same request with the same key: it finishes what's left, or answers with what was already made. The operation's page says what the retry does in each case.
+  One exception: the database made the change and its reply was lost. A retry that doesn't find that change makes it again, or is refused by the state the change left. The writes this can happen on say so in their `503` description. On those writes, read the state before you retry. If the change is there, the first request landed, so don't retry. For example, read the box with [`get_next_box`](/api-reference/next-box/get-next-box) before you retry [`send_next_box_now`](/api-reference/next-box/send-next-box-now), which would send and charge another box.
+- **`outcome-unknown`**: the change, or part of it, may have been made, and the rest isn't confirmed. The response carries `details.retry_with_same_key: true`. Retry the same request with the same key. The operation's `503` description says what the retry does. Usually it finishes what's left, or answers with what was already made.
 
 ## Rate limits
 
