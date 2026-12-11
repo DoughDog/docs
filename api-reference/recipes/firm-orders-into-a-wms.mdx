@@ -1,0 +1,215 @@
+---
+title: "Pull next week's firm orders into a WMS"
+sidebarTitle: "Firm orders into a WMS"
+description: "Count next week's boxes, by SKU and by size, to plan picking in a warehouse system"
+---
+
+You run a warehouse or a 3PL for a Dough Dog store. Each week, you want next week's boxes in your WMS: how many ship, which SKUs to pick, and what is still waiting for a size. One read gives you all three: [`forecast_shipments`](/api-reference/forecast/forecast-shipments).
+
+This recipe only reads. It changes nothing in the store, so every call in it is safe to repeat.
+
+## Before you start
+
+- **A key with `subscriptions:read`.** The forecast is a read, so a read-only key is enough. See [Get a key](/api-reference/overview#get-a-key).
+- **The store's time zone.** Every ship date is a calendar date in the store's time zone, not yours. Step 1 reads it.
+
+## What "firm" means
+
+The forecast counts the orders that exist now. Nothing is projected.
+
+A box becomes an order some days before it ships, as the store's settings decide. As order creation works today, it also waits until the subscription's previous box has shipped. Before that, the box isn't an order yet, so the forecast can't count it. The response tells you where that line falls:
+
+- **Before `boundary_date`**, every subscription's next box is an order, and the forecast counts it. A subscription that ships more often than the store's offset shows only its next box.
+- **From `boundary_date` on**, the window holds only the boxes already moved there, such as a delayed box. The counts are partial.
+
+`boundary_date` is today in the store's time zone plus the store's creation offset. It can fall after `to`.
+
+### A store with no offset
+
+When the store sets no offset, `boundary_date` is the `to` you asked for, on every call, and it doesn't show where the complete counts end. As order creation works today, such a store makes each subscription's next box an order straight away, but not the box after it. So a window further out than a subscription's next box, or longer than the time between its boxes, holds only some of its boxes. The response looks the same either way.
+
+On such a store, a date is complete only while it's closer than one cycle of the store's most frequent subscriptions. Ask the merchant how often those ship, and treat later dates as partial.
+
+A firm box can still change before it ships. A customer can skip it, delay it or swap a line. So the counts are firm for the moment you read them, not frozen. See [How often to pull](#how-often-to-pull).
+
+## Pull next week
+
+<Steps>
+  <Step title="Read the store's time zone">
+    Call [`whoami`](/api-reference/me/whoami) once, and keep `tenant.time_zone`.
+
+    ```bash
+    curl https://api.doughdog.co/v1/me \
+      -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+    ```
+
+    The part you need is `tenant`. The response also describes your key; see [`whoami`](/api-reference/me/whoami).
+
+    ```json
+    {
+      "tenant": {
+        "currency_code": "USD",
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Example Store",
+        "shopify_domain": "example-store.myshopify.com",
+        "time_zone": "America/Chicago"
+      }
+    }
+    ```
+  </Step>
+  <Step title="Work out next week's dates in the store's zone">
+    Take today's date in `tenant.time_zone`, then the Monday after it and the Sunday after that. If today is Wednesday 3 March 2027 in Chicago, next week is `2027-03-08` to `2027-03-14`.
+
+    Work in the store's zone, not your server's. Near midnight, the two can be on different dates.
+
+    One exception: a box the merchant sends now counts on the UTC date of the moment they pressed it. In a store west of UTC, an evening send now shows on the next date.
+  </Step>
+  <Step title="Ask for the window">
+    Send both dates. `to` is included.
+
+    ```bash
+    curl "https://api.doughdog.co/v1/forecast?from=2027-03-08&to=2027-03-14" \
+      -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+    ```
+
+    ```json
+    {
+      "boundary_date": "2027-03-17",
+      "orders": {
+        "counts": {
+          "boxes": 1200,
+          "consolidated": 45,
+          "not_picked": 20,
+          "picked": 1180,
+          "skipped": 60
+        },
+        "not_picked_demand": [
+          {
+            "note": "unspecified options",
+            "option_values": [],
+            "product_type": "Tee",
+            "units": 6
+          },
+          {
+            "option_values": [{ "name": "Size", "value": "M" }],
+            "product_type": "Tee",
+            "units": 14
+          }
+        ],
+        "picked_units_by_sku": [
+          {
+            "option_values": [{ "name": "Size", "value": "M" }],
+            "product_type": "Tee",
+            "sku": "TEE-M-BLUE",
+            "units": 310,
+            "variant_id": "gid://shopify/ProductVariant/1000000001"
+          },
+          {
+            "option_values": [{ "name": "Size", "value": "L" }],
+            "product_type": "Tee",
+            "sku": null,
+            "units": 12,
+            "variant_id": "gid://shopify/ProductVariant/1000000002"
+          }
+        ]
+      },
+      "window": { "from": "2027-03-08", "to": "2027-03-14" }
+    }
+    ```
+
+    The response covers the whole window. It has no per-day breakdown.
+  </Step>
+  <Step title="Check boundary_date before you plan">
+    Compare `boundary_date` with `to`. One call can't tell a store with no offset from a store whose boundary happens to fall on your `to`: both answer `boundary_date` equal to `to`. To tell them apart, ask again with another `to`, and see whether `boundary_date` moves with it.
+
+    - **`boundary_date` is `to`, whatever `to` you send.** The store sets no offset, and `boundary_date` promises nothing. Read [A store with no offset](#a-store-with-no-offset): plan next week as complete only if it's within one cycle of the store's most frequent subscriptions.
+    - **`boundary_date` is after `to`.** Every subscription's next box in your window is counted. Plan the whole week from it, unless the store sells a cycle shorter than the gap from today to `to`.
+    - **`boundary_date` is on or before `to`.** Only the dates before `boundary_date` are complete. Plan the rest on a later pull, once they fall before the boundary.
+
+    A window entirely past `boundary_date` isn't refused. It answers `200` with the few boxes already moved there.
+  </Step>
+</Steps>
+
+## Read the response
+
+### `counts`
+
+| Field | What it counts |
+| --- | --- |
+| `boxes` | Every subscription box shipping in the window, in any status but cancelled and combined. Storefront and test orders are left out |
+| `picked` | The boxes with no line still waiting for its variant. A line waiting on inventory counts as picked, since its SKU is known, though payment holds the box until the stock arrives. So does a gift whose first-box pick is reserved, until its first box starts |
+| `not_picked` | The boxes with a line still waiting for its variant. `boxes` is `picked` plus `not_picked` |
+| `consolidated` | The boxes that hold lines of more than one subscription. Each is one box to pack |
+| `skipped` | The boxes in the window cancelled as a skip, by the customer or by the merchant cancelling that one order. They aren't in `boxes` |
+
+### `picked_units_by_sku`: what to pick
+
+One row per variant, with `units` the sum of its lines' quantities. This is your pick list. It counts every line that ships in the boxes, on a picked box or not: add-ons, free gifts and storefront lines included. Offer add-ons and charge-only renewal lines aren't counted. A gift's reserved first-box pick counts as a unit of its variant.
+
+`sku` is `null` when the catalog has no SKU for the variant. A variant the catalog no longer has also has `product_type` `null` and `option_values` `[]`. Match and group on `variant_id`, the Shopify variant id, when you need a key that is always there.
+
+### `not_picked_demand`: what still needs a size
+
+A box that is `not_picked` has a line whose variant isn't chosen yet. The forecast never guesses a SKU for it. It groups those lines by product type and the subscription's options instead, so you can see that 14 more units of `Tee` in size `M` are coming before you know their SKU.
+
+A row with `option_values: []` has `note: "unspecified options"`: the subscriptions behind it have no options. Stock for those by product type alone. `product_type` is `null` when the line's product type is unknown.
+
+### `skipped_since`
+
+The forecast adds `skipped_since`, a ship date, while `skipped` may miss skips made before Dough Dog recorded why an order was cancelled. From `skipped_since` on, `skipped` is complete. It's left out when the store has no such order, or when your `from` is on or after it.
+
+## How often to pull
+
+Every call counts the orders afresh. So:
+
+- **Replace, don't add.** Each response is the whole window as it stands now. Overwrite the numbers from your last pull.
+- **Pull once a day** for the coming week. Boxes move in and out as customers skip, delay and swap.
+- **Pull each ship date again** on the morning you pick it, with `from` and `to` both set to that date. That gives you a per-day pick list, as close to packing as you can get. Check `boundary_date` on every pull, as in step 4. On a store that sets no offset, `boundary_date` is that same date, so this pull carries no promise of its own: it holds every box that is an order now. See [A store with no offset](#a-store-with-no-offset).
+
+To compare with what you shipped, ask for a past window. `from` can go back as far as 7 days before today, in the store's time zone. `boxes` counts every box that isn't cancelled, shipped or not, so a box still being charged or held counts too.
+
+## The window's rules
+
+| Rule | If you break it |
+| --- | --- |
+| `from` and `to` are both required, as `YYYY-MM-DD` calendar dates | `400 invalid-request` |
+| `to` is on or after `from` | `400 window-invalid` |
+| `from` is no earlier than 7 days before today, in the store's time zone | `400 window-invalid` |
+| The window spans at most 90 days, counting both `from` and `to` | `400 window-too-large` |
+
+## When a call is refused
+
+The forecast names no customer, subscription or order, so it never answers `404`. It runs no rules, so it never answers `409`.
+
+| Response | What it means for you | What to do |
+| --- | --- | --- |
+| `400 invalid-request` | A date is missing or isn't a real `YYYY-MM-DD` date. `details.issues` names each one, by `path` | Fix the date. Check you're not sending a time or another format |
+| `400 window-invalid` | `to` is before `from`, or `from` is more than 7 days back | Recompute both dates in the store's time zone. Your server's date may differ from the store's |
+| `400 window-too-large` | The window is longer than 90 days | Split it into windows of 90 days or less |
+| `401` from the gateway | The `Authorization` header is missing | Send the key |
+| `403 insufficient-scope` | The key holds no scope that reads the forecast | Ask the merchant for a key with `subscriptions:read` |
+| `403` from the gateway, with no `error.code` | The key is refused | Check the key. See [Refused at the gateway](/api-reference/conventions#refused-at-the-gateway) |
+| `429` | Too many requests | Back off and retry. See [Rate limits](/api-reference/conventions#rate-limits) |
+| `500 internal-error` | Something failed on our side | Keep your last pull, and quote `request_id` to support |
+| `503 service-unavailable` | A service is down | Retry the same request after `Retry-After` seconds |
+
+A window error looks like this:
+
+```json
+{
+  "error": {
+    "code": "window-too-large",
+    "details": {},
+    "message": "The window spans more than 90 days, counting both from and to.",
+    "request_id": "00000000-0000-4000-8000-000000000002"
+  }
+}
+```
+
+Both window codes answer with an empty `details`. Branch on `code`, never on `message`. See [Errors](/api-reference/conventions#errors).
+
+## See also
+
+- [`forecast_shipments`](/api-reference/forecast/forecast-shipments): every field and every response
+- [`whoami`](/api-reference/me/whoami): the store, its time zone and your key
+- [Conventions](/api-reference/conventions): authentication, errors, rate limits and formats
