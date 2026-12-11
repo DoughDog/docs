@@ -1,0 +1,19 @@
+---
+title: "Changelog"
+description: "Every release of the Dough Dog API, and every change to the platform's rules"
+---
+
+Each entry names a release by its version and date. The version matches `api_version` in [`whoami`](/api-reference/me/whoami). The changelog also lists every change to the platform's rules, which can allow or refuse an action without a new version. See [Versions and changes](/api-reference/conventions#versions-and-changes).
+
+<Update label="2026-12-08" description="v0.1.0">
+  The first preview of the Dough Dog API, at `https://api.doughdog.co/v1`. Until version 1.0.0, any part of it can change, and a change can ship without a new entry here.
+
+  - **Me**: `whoami`.
+  - **Find**: `find_customer`, `get_subscription`, `list_customer_orders` and `list_customer_subscriptions`.
+  - **Next box**: `get_next_box`, `skip_next_box`, `delay_next_box`, `send_next_box_now`, `pause_subscription` and `resume_subscription`.
+  - **Swap**: `list_swap_alternatives` and `swap_next_box_item`.
+  - **Options**: `get_subscription_options` and `update_subscription_options`.
+  - **Save or end**: `get_cancellation_options`, `accept_save_offer`, `cancel_subscription` and `reactivate_subscription`.
+  - **Forecast**: `forecast_shipments`.
+  - **Bulk**: `preview_bulk_delay`, `apply_bulk_delay`, `preview_bulk_variant_replace`, `apply_bulk_variant_replace`, `get_bulk_operation`, `list_bulk_operation_results` and `cancel_bulk_operation`.
+</Update>

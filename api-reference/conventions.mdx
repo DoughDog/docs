@@ -1,0 +1,206 @@
+---
+title: "Conventions"
+description: "Authentication, headers, errors, retries, paging, and how the API changes"
+---
+
+These rules hold for every operation. The reference pages don't repeat them, and they don't show response headers, so read this page before you go live.
+
+## Base URL
+
+```text
+https://api.doughdog.co/v1
+```
+
+This is the only server. A `dd_live_` key works on this host only.
+
+## Authentication
+
+Send your key as a bearer token on every request:
+
+```bash
+curl https://api.doughdog.co/v1/me \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+The key decides the store. Nothing in a request can select another store.
+
+The API has two scopes:
+
+| Scope | Grants |
+| --- | --- |
+| `subscriptions:read` | Every `GET`, including [`whoami`](/api-reference/me/whoami) |
+| `subscriptions:write` | Everything `subscriptions:read` grants, plus every `POST` and `PATCH` |
+
+The method decides the scope. The bulk previews are `POST`s, so they need `subscriptions:write` even though they change no subscription. A key without the operation's scope gets `403 insufficient-scope`, with the scope it needs in `details.required_scope`.
+
+New to the API? Start with [Make your first calls](/api-reference/overview#make-your-first-calls).
+
+## Who a write is for: `actor`
+
+Every write takes an `actor` block. A read takes none.
+
+```json
+{
+  "actor": {
+    "initiator": "agent",
+    "note": "Customer asked by email to skip December."
+  }
+}
+```
+
+- **`initiator`** (required) says who the write is for. `customer` and `agent` act for the subscriber. `merchant-staff` and `automation` act for the merchant. The initiator decides which rules judge the write: for example, the merchant's portal settings bind a `customer` write only.
+- **`note`** (optional, up to 500 characters) is kept with the write, for the merchant only.
+- **`on_behalf_of_customer_id`** (optional) names the customer you act for. A `customer` or `agent` write on a gift needs it.
+
+Your key may assert only the initiators it was issued for. [`whoami`](/api-reference/me/whoami) lists them in `key.allowed_initiators`. Some operations take fewer: the bulk operations run only as `merchant-staff` or `automation`, and refuse `on_behalf_of_customer_id`. Any other initiator gets `403 initiator-not-allowed`, with the ones you may use there in `details.allowed_initiators`.
+
+## Request headers
+
+| Header | When | What it does |
+| --- | --- | --- |
+| `Authorization` | Every request | `Bearer <key>` |
+| `Idempotency-Key` | Every write except the bulk previews | Makes the write safe to retry. See [Retries and idempotency](#retries-and-idempotency) |
+| `X-Request-Id` | Optional | Your own id for the request, 1 to 128 characters from `A-Z a-z 0-9 . _ : -` |
+
+## Response headers
+
+| Header | When | What it means |
+| --- | --- | --- |
+| `X-Request-Id` | Every response from the API | Your own `X-Request-Id` when you sent a valid one, a new id otherwise. Quote it to support |
+| `Idempotent-Replayed` | A replayed write | `true` when the response is the stored answer to an earlier request with the same `Idempotency-Key` |
+| `Retry-After` | `503 service-unavailable`, `409 request-in-progress` | Seconds to wait before you retry the same request |
+| `apigw-requestid` | A response from the gateway | The gateway's id for the request, in place of `X-Request-Id`. See [Refused at the gateway](#refused-at-the-gateway) |
+
+## Errors
+
+Every error the API returns has one shape:
+
+```json
+{
+  "error": {
+    "code": "past-latest-date",
+    "message": "The action is not allowed: past-latest-date.",
+    "details": { "earliest_date": "2026-12-01", "latest_date": "2027-01-15" },
+    "request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+  }
+}
+```
+
+- **`code`** is in kebab case and, from version 1.0.0, stable. Branch on it.
+- **`details`** holds the facts a program needs to act. Each code documents its own keys, which are part of the contract from version 1.0.0.
+- **`message`** is for a person reading a log. It can change, so never branch on it.
+- **`request_id`** is the request's `X-Request-Id`. On a replay, it is the first request's. Quote it to support.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | The request is invalid. `invalid-request` lists each bad field in `details.issues`, as `{path, code, message}` |
+| `403` | The key lacks the scope (`insufficient-scope`), or may not assert the initiator (`initiator-not-allowed`) |
+| `404` | What the request names isn't found for this store |
+| `409` | The rules refuse the action, or the `Idempotency-Key` conflicts. The code says why |
+| `500` | Something failed on our side (`internal-error`). Quote the `request_id` to support |
+| `503` | A service is down (`service-unavailable`), or a write may have been made, in whole or in part, and isn't confirmed (`outcome-unknown`). See [Retries and idempotency](#retries-and-idempotency) |
+
+Each operation's page lists the codes it can return under each status.
+
+### Codes and other values can grow
+
+Codes and the other values in a response are open lists. Each field's description lists its **Known values**, and a later release can add new ones. So:
+
+- Treat a code you don't recognize by its HTTP status. An unknown `409` is still a refusal.
+- Treat any other value you don't recognize as unknown, not as an error.
+- Ignore response fields and headers you don't recognize.
+
+Values you send are closed: the API refuses a value it doesn't list.
+
+### Refused at the gateway
+
+Three responses come from the gateway, before the API runs:
+
+| Status | Why |
+| --- | --- |
+| `401` | The `Authorization` header is missing |
+| `403` | The key is refused: malformed, unknown on this host, revoked, or issued for another environment. All are answered alike |
+| `429` | Too many requests. See [Rate limits](#rate-limits) |
+
+These carry the gateway's own body, `{"message": "..."}`, with no `error.code`. They carry `apigw-requestid` instead of `X-Request-Id`.
+
+To tell a gateway `403` from the API's, look at the body: only the API's `403` has `error.code`. On a gateway `403`, check your key first.
+
+## Retries and idempotency
+
+Send an `Idempotency-Key` header on every write. A write without one gets `400 missing-idempotency-key`. The bulk previews change no subscription, so they take no key. Use a new random value, such as a UUID, for each write you intend, at most 255 characters.
+
+A retry with the same key and the same request doesn't write again, with one exception under `service-unavailable` below:
+
+- **The first request finished.** You get its stored answer, a refusal included, with `Idempotent-Replayed: true`.
+- **The first request is still running.** You get `409 request-in-progress`. Retry the same request after `Retry-After` seconds.
+- **The first request failed with a `5xx`.** No answer was stored, so the same key runs the request again. If the first request's change was made, the retry finds it and answers with the state as it now stands. It doesn't make the change again.
+- **The request is different** (another path or body under the same key). You get `409 idempotency-key-reused`, with the first request's id in `details.original_request_id`. Send a new key.
+
+After any `400` or `403`, send the corrected request with a new key.
+
+We keep a key for 24 hours after the last request that ran under it.
+
+What to do on a `503`:
+
+- **`service-unavailable`**: a service the request depends on is down, and the change wasn't made. Retry the same request, with the same key, after `Retry-After` seconds. Check the exception below first.
+
+  One exception: the database made the change and its reply was lost. A retry that doesn't find that change makes it again, or is refused by the state the change left. The writes this can happen on say so in their `503` description. On those writes, read the state before you retry. If the change is there, the first request landed, so don't retry. For example, read the box with [`get_next_box`](/api-reference/next-box/get-next-box) before you retry [`send_next_box_now`](/api-reference/next-box/send-next-box-now), which would send and charge another box.
+- **`outcome-unknown`**: the change, or part of it, may have been made, and the rest isn't confirmed. The response carries `details.retry_with_same_key: true`. Retry the same request with the same key. The operation's `503` description says what the retry does. Usually it finishes what's left, or answers with what was already made.
+
+## Rate limits
+
+A `429` comes from the gateway before anything runs, so nothing changed. It has no `Retry-After`. When you get one:
+
+1. Wait, then retry the same request. Start at 1 second and double the wait each time, up to 30 seconds. Add some random jitter to each wait.
+2. Keep the write's `Idempotency-Key`.
+3. Treat every `429` this way, whatever its body.
+
+To change many boxes, use the [Bulk](/api-reference/bulk/preview-bulk-delay) operations, not a loop of single writes.
+
+## Paging
+
+Every list pages the same way:
+
+- **Request.** `limit` (1 to 100, default 25) and `cursor`. Leave `cursor` out for the first page.
+- **Response.** The page sits under the list's plural name, such as `orders`, next to `next_cursor`. Pass `next_cursor` as `cursor` to get the next page. It's `null` on the last page.
+
+A cursor is opaque and doesn't expire. A cursor the API can't read gets `400 invalid-cursor`. Each list keeps a stable order, so a page never repeats or skips a row when data changes between calls. Lists don't return a total count.
+
+## Formats
+
+- **Fields** are snake case. Codes and enum values are kebab case.
+- **Ids** are opaque strings. Don't parse them.
+- **Instants** are ISO 8601 with an offset.
+- **Ship dates** are `YYYY-MM-DD`, in the store's time zone.
+- **Money** is `{"amount_cents": 4500, "currency_code": "USD"}`. Never assume a currency.
+
+## Rules are data
+
+The rules that allow or refuse an action come from the merchant's settings, the platform's rules, inventory and the subscription's state. They change without a new API version, as they do in the customer portal. So read what an operation says is allowed, or handle its refusal. Never hard-code a rule.
+
+The [changelog](/api-reference/changelog) lists every change to the platform's rules. A merchant changing their own settings isn't listed: the next read shows it.
+
+## Versions and changes
+
+These commitments bind from version 1.0.0.
+
+`/v1` changes only by adding. Every request that works on a `/v1` release from 1.0.0 on keeps working on every later one, does the same thing, and gets a response that a caller following this page already handles.
+
+| Additive, ships in `/v1` | Breaking, needs `/v2` |
+| --- | --- |
+| A new operation | Removing or renaming an operation, path or operation id |
+| A new optional request field or header that changes nothing when absent, or a new accepted value | A new required field, or tighter validation |
+| A new response field, header, code or value | Removing or renaming a field, code or value, or changing its type or meaning |
+
+The version in [`whoami`](/api-reference/me/whoami)'s `api_version` and in the spec is one number. The minor version rises with each additive release, and the patch version with each fix. Every release is on the [changelog](/api-reference/changelog).
+
+A field or operation can be marked deprecated, to steer new callers elsewhere. It keeps working for as long as `/v1` does.
+
+### Retiring `/v1`
+
+`/v1` is retired only after `/v2` ships, with at least 12 months between the announcement and the switch-off. From the announcement, every `/v1` response carries the `Deprecation` and `Sunset` headers.
+
+<Warning>
+**The security exception.** A change that closes a security hole may ship under `/v1` even if it's breaking. We announce it on the [changelog](/api-reference/changelog) with as much notice as the risk allows.
+</Warning>
