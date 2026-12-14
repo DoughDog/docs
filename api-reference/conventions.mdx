@@ -185,7 +185,13 @@ From version 1.0.0, the [changelog](/api-reference/changelog) lists every change
 
 These commitments bind from version 1.0.0.
 
-`/v1` changes only by adding. Every request that works on a `/v1` release from 1.0.0 on keeps working on every later one, does the same thing, and gets a response that a caller following this page already handles.
+Each operation is either **Beta** or **stable**. Version 1.0.0 ships with every operation in Beta. Each one is later promoted to stable, in a minor release, or removed.
+
+The version in [`whoami`](/api-reference/me/whoami)'s `api_version` and in the spec is one number. The minor version rises with each additive release, and the patch version with each fix. Every release is on the [changelog](/api-reference/changelog).
+
+### Stable operations
+
+A stable operation changes only by adding. Every request to it that works on a `/v1` release since its promotion keeps working on every later one, does the same thing, and gets a response that a caller following this page already handles.
 
 | Additive, ships in `/v1` | Breaking, needs `/v2` |
 | --- | --- |
@@ -193,9 +199,19 @@ These commitments bind from version 1.0.0.
 | A new optional request field or header that changes nothing when absent, or a new accepted value | A new required field, or tighter validation |
 | A new response field, header, code or value | Removing or renaming a field, code or value, or changing its type or meaning |
 
-The version in [`whoami`](/api-reference/me/whoami)'s `api_version` and in the spec is one number. The minor version rises with each additive release, and the patch version with each fix. Every release is on the [changelog](/api-reference/changelog).
+A stable operation, or a field on one, can be marked deprecated, to steer new callers elsewhere. It keeps working for as long as `/v1` does.
 
-A field or operation can be marked deprecated, to steer new callers elsewhere. It keeps working for as long as `/v1` does.
+A stable operation never goes back to Beta.
+
+### Beta operations
+
+A Beta operation can still change what it takes and answers, or be removed:
+
+- **You get a week's notice.** Each change to a Beta operation, its removal included, is on the [changelog](/api-reference/changelog) at least a week before it ships. A security fix may ship without that notice.
+- **Beta ends within 90 days of production access.** Within 90 days of the first day any merchant's production key can call it, a Beta operation is promoted to stable or removed. Operations are promoted or removed one at a time.
+- **A promotion carries no breaking change.** Any breaking change to a Beta operation ships in a release before the one that promotes it: change, release, then promote. From its promotion on, it's held to what that earlier release shipped.
+
+Beta never covers the conventions on this page that every operation shares. The error format, idempotency, paging and scopes stay the same on a Beta operation as on a stable one.
 
 ### Retiring `/v1`
 
