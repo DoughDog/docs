@@ -76,7 +76,7 @@
 											},
 											"reason": {
 												"type": "string",
-												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
+												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `pending-cancel`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
 												"x-extensible-enum": [
 													"before-today",
 													"gift-date-fixed",
@@ -90,6 +90,7 @@
 													"order-not-open",
 													"past-latest-date",
 													"payment-in-flight",
+													"pending-cancel",
 													"recovery-stopped",
 													"reschedule-disabled-by-merchant",
 													"send-now-disabled-by-merchant",
@@ -128,7 +129,7 @@
 										]
 									}
 								],
-								"description": "Move the box to another ship date. When allowed, and when refused by the date window whatever the code (`before-today`, `send-now-off`, `recovery-stopped`, `past-latest-date`, `not-active`, `order-not-open`, `payment-in-flight`, `gift-date-fixed`, `reschedule-disabled-by-merchant`), `details` gives `earliest_date` and `latest_date`, the window `delay_next_box` takes. A refusal from the merchant's switch, the box's lock or the gift initiator carries neither."
+								"description": "Move the box to another ship date. When allowed, and when refused by the date window whatever the code (`before-today`, `send-now-off`, `recovery-stopped`, `past-latest-date`, `not-active`, `pending-cancel`, `order-not-open`, `payment-in-flight`, `gift-date-fixed`, `reschedule-disabled-by-merchant`), `details` gives `earliest_date` and `latest_date`, the window `delay_next_box` takes. A refusal from the merchant's switch, the box's lock or the gift initiator carries neither."
 							},
 							"pause": {
 								"oneOf": [
@@ -148,7 +149,7 @@
 											},
 											"reason": {
 												"type": "string",
-												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 												"x-extensible-enum": [
 													"already-cancelled",
 													"already-paused",
@@ -172,6 +173,7 @@
 													"gift-role-required",
 													"not-active",
 													"payment-in-flight",
+													"pending-cancel",
 													"swap-window-closed"
 												]
 											}
@@ -221,7 +223,7 @@
 											},
 											"reason": {
 												"type": "string",
-												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
+												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `pending-cancel`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
 												"x-extensible-enum": [
 													"before-today",
 													"gift-date-fixed",
@@ -235,6 +237,7 @@
 													"order-not-open",
 													"past-latest-date",
 													"payment-in-flight",
+													"pending-cancel",
 													"recovery-stopped",
 													"reschedule-disabled-by-merchant",
 													"send-now-disabled-by-merchant",
@@ -293,7 +296,7 @@
 											},
 											"reason": {
 												"type": "string",
-												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
+												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `pending-cancel`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
 												"x-extensible-enum": [
 													"before-today",
 													"gift-date-fixed",
@@ -307,6 +310,7 @@
 													"order-not-open",
 													"past-latest-date",
 													"payment-in-flight",
+													"pending-cancel",
 													"recovery-stopped",
 													"reschedule-disabled-by-merchant",
 													"send-now-disabled-by-merchant",
@@ -365,7 +369,7 @@
 											},
 											"reason": {
 												"type": "string",
-												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
+												"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `pending-cancel`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
 												"x-extensible-enum": [
 													"before-today",
 													"gift-date-fixed",
@@ -379,6 +383,7 @@
 													"order-not-open",
 													"past-latest-date",
 													"payment-in-flight",
+													"pending-cancel",
 													"recovery-stopped",
 													"reschedule-disabled-by-merchant",
 													"send-now-disabled-by-merchant",
@@ -1355,7 +1360,13 @@
 	"paths": {
 		"/subscriptions/{id}/offers/{offer_id}/accept": {
 			"post": {
-				"description": "Take a save offer for the subscriber, as the portal's cancel flow takes one: a discount on the next charge, or a free gift on the next box. `reason_id` and the offer must be one of the reasons and its offers `get_cancellation_options` lists, and a free gift takes the picked `variant_id`. Only a `customer` or `agent` initiator takes one. A grouped subscription takes it on each member it reaches.",
+				"description": "Beta: this operation can still change. Take a save offer for the subscriber, as the portal's cancel flow takes one: a discount on the next charge, or a free gift on the next box. `reason_id` and the offer must be one of the reasons and its offers `get_cancellation_options` lists, and a free gift takes the picked `variant_id`. Only a `customer` or `agent` initiator takes one. A grouped subscription takes it on each member it reaches.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "accept_save_offer",
 				"security": [
 					{
@@ -2619,7 +2630,13 @@
 		},
 		"/bulk/delay-next-boxes/apply": {
 			"post": {
-				"description": "Start a bulk delay of exactly the boxes a preview judged, as the preview's initiator. The boxes are moved one by one by a worker, each judged again by `delay_next_box`'s rules when the worker reaches it; follow it with `get_bulk_operation`. Only one bulk operation runs in a store at a time.",
+				"description": "Beta: this operation can still change. Start a bulk delay of exactly the boxes a preview judged, as the preview's initiator. The boxes are moved one by one by a worker, each judged again by `delay_next_box`'s rules when the worker reaches it; follow it with `get_bulk_operation`. Only one bulk operation runs in a store at a time.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "apply_bulk_delay",
 				"security": [
 					{
@@ -3556,7 +3573,13 @@
 		},
 		"/bulk/replace-variant/apply": {
 			"post": {
-				"description": "Start a bulk variant replace of exactly the lines a preview judged, as the preview's initiator. The lines are swapped one by one by a worker, each judged again by `swap_next_box_item`'s rules when the worker reaches it, and a line that no longer holds `from_variant_id` is `order-changed`; follow it with `get_bulk_operation`. Only one bulk operation runs in a store at a time.",
+				"description": "Beta: this operation can still change. Start a bulk variant replace of exactly the lines a preview judged, as the preview's initiator. The lines are swapped one by one by a worker, each judged again by `swap_next_box_item`'s rules when the worker reaches it, and a line that no longer holds `from_variant_id` is `order-changed`; follow it with `get_bulk_operation`. Only one bulk operation runs in a store at a time.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "apply_bulk_variant_replace",
 				"security": [
 					{
@@ -4493,7 +4516,13 @@
 		},
 		"/bulk/operations/{id}/cancel": {
 			"post": {
-				"description": "Stop the boxes the worker has not reached: they are `skipped`. A box the worker already started finishes and counts as what it did. Any key of the store may cancel an operation, not only the one that applied it.",
+				"description": "Beta: this operation can still change. Stop the boxes the worker has not reached: they are `skipped`. A box the worker already started finishes and counts as what it did. Any key of the store may cancel an operation, not only the one that applied it.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "cancel_bulk_operation",
 				"security": [
 					{
@@ -5354,7 +5383,13 @@
 		},
 		"/subscriptions/{id}/cancel": {
 			"post": {
-				"description": "Cancel the subscription with the subscriber's reason; a grouped subscription is cancelled whole. With a cancel flow, `reason.id` is one of the reasons `get_cancellation_options` lists, with a `comment` when its comment box asks for one; with none, `reason.text` holds the subscriber's words. A repeat on a cancelled subscription finishes any member left mid-cancel and otherwise answers its state, writing nothing.",
+				"description": "Beta: this operation can still change. Cancel the subscription with the subscriber's reason; a grouped subscription is cancelled whole. With a cancel flow, `reason.id` is one of the reasons `get_cancellation_options` lists, with a `comment` when its comment box asks for one; with none, `reason.text` holds the subscriber's words. A repeat on a cancelled subscription finishes any member left mid-cancel and otherwise answers its state, writing nothing.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "cancel_subscription",
 				"security": [
 					{
@@ -5515,7 +5550,7 @@
 																},
 																"reason": {
 																	"type": "string",
-																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																	"x-extensible-enum": [
 																		"already-cancelled",
 																		"already-paused",
@@ -5539,6 +5574,7 @@
 																		"gift-role-required",
 																		"not-active",
 																		"payment-in-flight",
+																		"pending-cancel",
 																		"swap-window-closed"
 																	]
 																}
@@ -6469,7 +6505,13 @@
 		},
 		"/subscriptions/{id}/next-box/delay": {
 			"post": {
-				"description": "Move the next box to `to_date`, or move the projected date when there is no order yet; a grouped subscription moves its group's box. The date must fall inside the window `get_next_box` gives in `actions.delay.details`.",
+				"description": "Beta: this operation can still change. Move the next box to `to_date`, or move the projected date when there is no order yet; a grouped subscription moves its group's box. The date must fall inside the window `get_next_box` gives in `actions.delay.details`.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "delay_next_box",
 				"security": [
 					{
@@ -6938,7 +6980,7 @@
 						}
 					},
 					"409": {
-						"description": "`before-today`: `to_date` is before today.\n\n`send-now-off`: `to_date` is today, which only a send now may take while the merchant's send now is off for a `customer`.\n\n`recovery-stopped`: The box's payment recovery has stopped, so nothing will charge it again: a send now is refused, and so is a delay to today.\n\n`past-latest-date`: `to_date` is after the latest date the box may move to.\n\n`reschedule-disabled-by-merchant`: The merchant switched rescheduling off for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`gift-date-fixed`: A gift's schedule does not move: a delay of a gift, or a send now asking `schedule: follow` on one.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`subscription-held-for-migration`: A subscription the write would move, the asked one, one sharing the box or a member of their group, is held while its migration is reconciled. It is decided after the rules above, and the box is left where it is.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
+						"description": "`before-today`: `to_date` is before today.\n\n`send-now-off`: `to_date` is today, which only a send now may take while the merchant's send now is off for a `customer`.\n\n`recovery-stopped`: The box's payment recovery has stopped, so nothing will charge it again: a send now is refused, and so is a delay to today.\n\n`past-latest-date`: `to_date` is after the latest date the box may move to.\n\n`reschedule-disabled-by-merchant`: The merchant switched rescheduling off for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`gift-date-fixed`: A gift's schedule does not move: a delay of a gift, or a send now asking `schedule: follow` on one.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`pending-cancel`: The subscription, or one on the box, cancels once the box it waits on is paid or cancelled, so the box cannot be skipped, moved or sent now, and the subscription cannot be paused. `reactivate_subscription` withdraws the pending cancel.\n\n`subscription-held-for-migration`: A subscription the write would move, the asked one, one sharing the box or a member of their group, is held while its migration is reconciled. It is decided after the rules above, and the box is left where it is.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -6963,7 +7005,7 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `before-today`, `send-now-off`, `recovery-stopped`, `past-latest-date`, `reschedule-disabled-by-merchant`, `payment-in-flight`, `order-not-open`, `gift-date-fixed`, `gift-not-permitted`, `not-active`, `subscription-held-for-migration`, `idempotency-key-reused`, `request-in-progress`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `before-today`, `send-now-off`, `recovery-stopped`, `past-latest-date`, `reschedule-disabled-by-merchant`, `payment-in-flight`, `order-not-open`, `gift-date-fixed`, `gift-not-permitted`, `not-active`, `pending-cancel`, `subscription-held-for-migration`, `idempotency-key-reused`, `request-in-progress`.",
 													"x-extensible-enum": [
 														"before-today",
 														"send-now-off",
@@ -6975,6 +7017,7 @@
 														"gift-date-fixed",
 														"gift-not-permitted",
 														"not-active",
+														"pending-cancel",
 														"subscription-held-for-migration",
 														"idempotency-key-reused",
 														"request-in-progress"
@@ -7206,6 +7249,39 @@
 														},
 														{
 															"type": "object",
+															"properties": {
+																"applies_to": {
+																	"type": "string",
+																	"enum": [
+																		"group"
+																	],
+																	"description": "Present when the refusal is the whole group's."
+																},
+																"group_id": {
+																	"type": "string",
+																	"description": "The group, on a group's refusal."
+																},
+																"subscription_ids": {
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	},
+																	"description": "The subscriptions, or the group's members, that wait to cancel. Absent on a delay, which gives the window's dates instead."
+																},
+																"earliest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the earliest ship date it may take."
+																},
+																"latest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the latest ship date it may take."
+																}
+															}
+														},
+														{
+															"type": "object",
 															"properties": {}
 														},
 														{
@@ -7369,6 +7445,20 @@
 													"status": "cancelled"
 												},
 												"message": "The action is not allowed: not-active.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
+									"pending-cancel": {
+										"value": {
+											"error": {
+												"code": "pending-cancel",
+												"details": {
+													"subscription_ids": [
+														"8b0e4c52-1f6a-4d3e-9b7c-2a5d6e8f9c01"
+													]
+												},
+												"message": "The action is not allowed: pending-cancel.",
 												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
 											}
 										}
@@ -7621,7 +7711,13 @@
 		},
 		"/customers": {
 			"get": {
-				"description": "Find a customer by email or Shopify id, with every subscription. Pass exactly one of the two. An email is not unique, so every customer that matches is returned; no match is `200` with no customers.",
+				"description": "Beta: this operation can still change. Find a customer by email or Shopify id, with every subscription. Pass exactly one of the two. An email is not unique, so every customer that matches is returned; no match is `200` with no customers.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "find_customer",
 				"security": [
 					{
@@ -8140,7 +8236,13 @@
 		},
 		"/forecast": {
 			"get": {
-				"description": "The store's subscription boxes shipping in a window of ship dates, counted from the orders that exist now; nothing is projected. The window is at most 90 days, counting both ends, and starts no earlier than 7 days before today in the store's time zone. The counts are complete before `boundary_date`.",
+				"description": "Beta: this operation can still change. The store's subscription boxes shipping in a window of ship dates, counted from the orders that exist now; nothing is projected. The window is at most 90 days, counting both ends, and starts no earlier than 7 days before today in the store's time zone. The counts are complete before `boundary_date`.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "forecast_shipments",
 				"security": [
 					{
@@ -8628,7 +8730,13 @@
 		},
 		"/bulk/operations/{id}": {
 			"get": {
-				"description": "A bulk operation's status and counts: `changed`, `refused`, `failed`, `skipped` and `pending` add up to `total`, and `refusals` counts the boxes refused when the worker reached them, by reason.",
+				"description": "Beta: this operation can still change. A bulk operation's status and counts: `changed`, `refused`, `failed`, `skipped` and `pending` add up to `total`, and `refusals` counts the boxes refused when the worker reached them, by reason.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "get_bulk_operation",
 				"security": [
 					{
@@ -9134,7 +9242,13 @@
 		},
 		"/subscriptions/{id}/cancellation": {
 			"get": {
-				"description": "What a caller can offer before a cancel: the reasons, save offers and prompts of the cancel flow the portal shows this subscription, and whether it can be cancelled, take an offer or be reactivated, answered for the key's `default_initiator`. A grouped subscription is answered for its group. On a gift, pass `on_behalf_of_customer_id` so the actions are answered for the person you act for.",
+				"description": "Beta: this operation can still change. What a caller can offer before a cancel: the reasons, save offers and prompts of the cancel flow the portal shows this subscription, and whether it can be cancelled, take an offer or be reactivated, answered for the key's `default_initiator`. A grouped subscription is answered for its group. On a gift, pass `on_behalf_of_customer_id` so the actions are answered for the person you act for.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "get_cancellation_options",
 				"security": [
 					{
@@ -9209,7 +9323,7 @@
 																},
 																"reason": {
 																	"type": "string",
-																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`, `offer-not-eligible`.",
+																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`, `offer-not-eligible`.",
 																	"x-extensible-enum": [
 																		"already-cancelled",
 																		"already-paused",
@@ -9233,6 +9347,7 @@
 																		"gift-role-required",
 																		"not-active",
 																		"payment-in-flight",
+																		"pending-cancel",
 																		"swap-window-closed",
 																		"offer-not-eligible"
 																	]
@@ -9283,7 +9398,7 @@
 																},
 																"reason": {
 																	"type": "string",
-																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																	"x-extensible-enum": [
 																		"already-cancelled",
 																		"already-paused",
@@ -9307,6 +9422,7 @@
 																		"gift-role-required",
 																		"not-active",
 																		"payment-in-flight",
+																		"pending-cancel",
 																		"swap-window-closed"
 																	]
 																}
@@ -9356,7 +9472,7 @@
 																},
 																"reason": {
 																	"type": "string",
-																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																	"x-extensible-enum": [
 																		"already-cancelled",
 																		"already-paused",
@@ -9380,6 +9496,7 @@
 																		"gift-role-required",
 																		"not-active",
 																		"payment-in-flight",
+																		"pending-cancel",
 																		"swap-window-closed"
 																	]
 																}
@@ -10211,7 +10328,13 @@
 		},
 		"/subscriptions/{id}/next-box": {
 			"get": {
-				"description": "The subscription's next box: its ship date, state, lines, and what can be done to it now, answered for the key's `default_initiator`. A grouped subscription is answered for its group's shared box. On a gift, pass `on_behalf_of_customer_id` so the actions are answered for the person you act for.",
+				"description": "Beta: this operation can still change. The subscription's next box: its ship date, state, lines, and what can be done to it now, answered for the key's `default_initiator`. A grouped subscription is answered for its group's shared box. On a gift, pass `on_behalf_of_customer_id` so the actions are answered for the person you act for.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "get_next_box",
 				"security": [
 					{
@@ -10735,7 +10858,13 @@
 		},
 		"/subscriptions/{id}": {
 			"get": {
-				"description": "One subscription, its owner, its next box and what can be done to it now. On a gift, pass `on_behalf_of_customer_id` so the actions are answered for the person you act for.",
+				"description": "Beta: this operation can still change. One subscription, its owner, its next box and what can be done to it now. On a gift, pass `on_behalf_of_customer_id` so the actions are answered for the person you act for.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "get_subscription",
 				"security": [
 					{
@@ -10815,7 +10944,7 @@
 																		},
 																		"reason": {
 																			"type": "string",
-																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																			"x-extensible-enum": [
 																				"already-cancelled",
 																				"already-paused",
@@ -10839,6 +10968,7 @@
 																				"gift-role-required",
 																				"not-active",
 																				"payment-in-flight",
+																				"pending-cancel",
 																				"swap-window-closed"
 																			]
 																		}
@@ -10888,7 +11018,7 @@
 																		},
 																		"reason": {
 																			"type": "string",
-																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																			"x-extensible-enum": [
 																				"already-cancelled",
 																				"already-paused",
@@ -10912,6 +11042,7 @@
 																				"gift-role-required",
 																				"not-active",
 																				"payment-in-flight",
+																				"pending-cancel",
 																				"swap-window-closed"
 																			]
 																		}
@@ -10961,7 +11092,7 @@
 																		},
 																		"reason": {
 																			"type": "string",
-																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																			"x-extensible-enum": [
 																				"already-cancelled",
 																				"already-paused",
@@ -10985,6 +11116,7 @@
 																				"gift-role-required",
 																				"not-active",
 																				"payment-in-flight",
+																				"pending-cancel",
 																				"swap-window-closed"
 																			]
 																		}
@@ -11034,7 +11166,7 @@
 																		},
 																		"reason": {
 																			"type": "string",
-																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																			"x-extensible-enum": [
 																				"already-cancelled",
 																				"already-paused",
@@ -11058,6 +11190,7 @@
 																				"gift-role-required",
 																				"not-active",
 																				"payment-in-flight",
+																				"pending-cancel",
 																				"swap-window-closed"
 																			]
 																		}
@@ -11107,7 +11240,7 @@
 																		},
 																		"reason": {
 																			"type": "string",
-																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																			"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																			"x-extensible-enum": [
 																				"already-cancelled",
 																				"already-paused",
@@ -11131,6 +11264,7 @@
 																				"gift-role-required",
 																				"not-active",
 																				"payment-in-flight",
+																				"pending-cancel",
 																				"swap-window-closed"
 																			]
 																		}
@@ -11660,7 +11794,13 @@
 		},
 		"/subscriptions/{id}/options": {
 			"get": {
-				"description": "The subscription's options, the values each can take, and whether and where a change would land. On a gift, pass `on_behalf_of_customer_id` so the change is answered for the person you act for.",
+				"description": "Beta: this operation can still change. The subscription's options, the values each can take, and whether and where a change would land. On a gift, pass `on_behalf_of_customer_id` so the change is answered for the person you act for.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "get_subscription_options",
 				"security": [
 					{
@@ -11735,7 +11875,7 @@
 																},
 																"reason": {
 																	"type": "string",
-																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `swap-window-closed`.",
+																	"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `already-cancelled`, `already-paused`, `invalid-option-name`, `invalid-option-value`, `invalid-pause-reason`, `multiple-options-unsupported`, `not-cancelled`, `not-paused`, `offer-already-used-this-cycle`, `offer-limit-lifetime-cap`, `offer-limit-paid-orders`, `offer-limit-wait`, `pause-disabled-by-merchant`, `pause-reason-not-allowed`, `pause-reason-required`, `payment-method-missing`, `prepaid-contact-merchant`, `resume-date-invalid`, `gift-not-permitted`, `gift-role-required`, `not-active`, `payment-in-flight`, `pending-cancel`, `swap-window-closed`.",
 																	"x-extensible-enum": [
 																		"already-cancelled",
 																		"already-paused",
@@ -11759,6 +11899,7 @@
 																		"gift-role-required",
 																		"not-active",
 																		"payment-in-flight",
+																		"pending-cancel",
 																		"swap-window-closed"
 																	]
 																}
@@ -12322,7 +12463,13 @@
 				}
 			},
 			"patch": {
-				"description": "Change the subscription's size, or its other assignment option, matched without regard to case to what `get_subscription_options` lists. The next box is picked again in the new options when nothing on it would be disturbed; otherwise the change reaches the following box.",
+				"description": "Beta: this operation can still change. Change the subscription's size, or its other assignment option, matched without regard to case to what `get_subscription_options` lists. The next box is picked again in the new options when nothing on it would be disturbed; otherwise the change reaches the following box.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "update_subscription_options",
 				"security": [
 					{
@@ -13393,7 +13540,13 @@
 		},
 		"/bulk/operations/{id}/results": {
 			"get": {
-				"description": "Each box of a bulk operation and what the worker did with it, in the order the preview listed them, a page at a time. A refused box carries the delay's code and details.",
+				"description": "Beta: this operation can still change. Each box of a bulk operation and what the worker did with it, in the order the preview listed them, a page at a time. A refused box carries the delay's code and details.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "list_bulk_operation_results",
 				"security": [
 					{
@@ -14065,7 +14218,13 @@
 		},
 		"/customers/{id}/orders": {
 			"get": {
-				"description": "Every order the customer has, in every state, a page at a time, newest created first. The sort is on when an order was created, not its ship date, so a delayed box keeps its place.",
+				"description": "Beta: this operation can still change. Every order the customer has, in every state, a page at a time, newest created first. The sort is on when an order was created, not its ship date, so a delayed box keeps its place.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "list_customer_orders",
 				"security": [
 					{
@@ -14640,7 +14799,13 @@
 		},
 		"/customers/{id}/subscriptions": {
 			"get": {
-				"description": "A customer's subscriptions, in every status, a page at a time, newest first.",
+				"description": "Beta: this operation can still change. A customer's subscriptions, in every status, a page at a time, newest first.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "list_customer_subscriptions",
 				"security": [
 					{
@@ -15215,7 +15380,13 @@
 		},
 		"/subscriptions/{id}/next-box/items/{item_id}/alternatives": {
 			"get": {
-				"description": "The variants one line of the next box can be swapped to, as the portal's Shopping v2 offers a single-line swap, a page at a time. The next box's swap capability comes with them, so the list is answered even when the swap would be refused.",
+				"description": "Beta: this operation can still change. The variants one line of the next box can be swapped to, as the portal's Shopping v2 offers a single-line swap, a page at a time. The next box's swap capability comes with them, so the list is answered even when the swap would be refused.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "list_swap_alternatives",
 				"security": [
 					{
@@ -15449,7 +15620,7 @@
 														},
 														"reason": {
 															"type": "string",
-															"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
+															"description": "Why the action is refused: the same code the action answers when it is attempted anyway. Known values: `before-today`, `gift-date-fixed`, `gift-not-permitted`, `gift-role-required`, `incoming-inventory`, `inventory-pending`, `item-not-swappable`, `no-open-order`, `not-active`, `order-not-open`, `past-latest-date`, `payment-in-flight`, `pending-cancel`, `recovery-stopped`, `reschedule-disabled-by-merchant`, `send-now-disabled-by-merchant`, `send-now-off`, `shipping-today`, `skip-disabled-by-merchant`, `swap-disabled-by-merchant`, `swap-window-closed`, `unassigned-items`, `variant-not-eligible`.",
 															"x-extensible-enum": [
 																"before-today",
 																"gift-date-fixed",
@@ -15463,6 +15634,7 @@
 																"order-not-open",
 																"past-latest-date",
 																"payment-in-flight",
+																"pending-cancel",
 																"recovery-stopped",
 																"reschedule-disabled-by-merchant",
 																"send-now-disabled-by-merchant",
@@ -16155,7 +16327,13 @@
 		},
 		"/me": {
 			"get": {
-				"description": "The first call of every integration: the store the key belongs to, the key itself, and the jobs and scopes it can reach.",
+				"description": "Beta: this operation can still change. The first call of every integration: the store the key belongs to, the key itself, and the jobs and scopes it can reach.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "whoami",
 				"security": [
 					{
@@ -16623,7 +16801,13 @@
 		},
 		"/subscriptions/{id}/pause": {
 			"post": {
-				"description": "Pause the subscription until `resume_on`; a grouped subscription is paused whole. `after-open-order`, the default, lets the next box ship first and waits on it as a pending pause; `now` pauses at once and takes the subscription's lines off an open box.",
+				"description": "Beta: this operation can still change. Pause the subscription until `resume_on`; a grouped subscription is paused whole. `after-open-order`, the default, lets the next box ship first and waits on it as a pending pause; `now` pauses at once and takes the subscription's lines off an open box.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "pause_subscription",
 				"security": [
 					{
@@ -17210,7 +17394,7 @@
 						}
 					},
 					"409": {
-						"description": "`already-paused`: The subscription, or every active member of its group, is already paused.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`pause-disabled-by-merchant`: The merchant switched pausing off for their portal. Binds a `customer` initiator only.\n\n`pause-reason-required`: A `customer` or `agent` pause gave no `reason`.\n\n`invalid-pause-reason`: `reason.slug` is not one of the merchant's pause reasons, or is `other` with no `note`.\n\n`pause-reason-not-allowed`: A `merchant-staff` or `automation` pause gave a `reason`.\n\n`resume-date-invalid`: `resume_on` is not in the future.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`subscription-held-for-migration`: The subscription, or a member of its group the pause would change, is held while its migration is reconciled. It is decided after the rules above, and no member is paused.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
+						"description": "`already-paused`: The subscription, or every active member of its group, is already paused.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`pending-cancel`: The subscription, or one on the box, cancels once the box it waits on is paid or cancelled, so the box cannot be skipped, moved or sent now, and the subscription cannot be paused. `reactivate_subscription` withdraws the pending cancel.\n\n`pause-disabled-by-merchant`: The merchant switched pausing off for their portal. Binds a `customer` initiator only.\n\n`pause-reason-required`: A `customer` or `agent` pause gave no `reason`.\n\n`invalid-pause-reason`: `reason.slug` is not one of the merchant's pause reasons, or is `other` with no `note`.\n\n`pause-reason-not-allowed`: A `merchant-staff` or `automation` pause gave a `reason`.\n\n`resume-date-invalid`: `resume_on` is not in the future.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`subscription-held-for-migration`: The subscription, or a member of its group the pause would change, is held while its migration is reconciled. It is decided after the rules above, and no member is paused.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -17235,10 +17419,11 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `already-paused`, `not-active`, `pause-disabled-by-merchant`, `pause-reason-required`, `invalid-pause-reason`, `pause-reason-not-allowed`, `resume-date-invalid`, `gift-role-required`, `gift-not-permitted`, `subscription-held-for-migration`, `idempotency-key-reused`, `request-in-progress`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `already-paused`, `not-active`, `pending-cancel`, `pause-disabled-by-merchant`, `pause-reason-required`, `invalid-pause-reason`, `pause-reason-not-allowed`, `resume-date-invalid`, `gift-role-required`, `gift-not-permitted`, `subscription-held-for-migration`, `idempotency-key-reused`, `request-in-progress`.",
 													"x-extensible-enum": [
 														"already-paused",
 														"not-active",
+														"pending-cancel",
 														"pause-disabled-by-merchant",
 														"pause-reason-required",
 														"invalid-pause-reason",
@@ -17307,6 +17492,39 @@
 																		"type": "string"
 																	},
 																	"description": "The members the action would reach, on a group's refusal."
+																},
+																"earliest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the earliest ship date it may take."
+																},
+																"latest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the latest ship date it may take."
+																}
+															}
+														},
+														{
+															"type": "object",
+															"properties": {
+																"applies_to": {
+																	"type": "string",
+																	"enum": [
+																		"group"
+																	],
+																	"description": "Present when the refusal is the whole group's."
+																},
+																"group_id": {
+																	"type": "string",
+																	"description": "The group, on a group's refusal."
+																},
+																"subscription_ids": {
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	},
+																	"description": "The subscriptions, or the group's members, that wait to cancel. Absent on a delay, which gives the window's dates instead."
 																},
 																"earliest_date": {
 																	"type": "string",
@@ -17588,6 +17806,20 @@
 													"status": "cancelled"
 												},
 												"message": "The action is not allowed: not-active.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
+									"pending-cancel": {
+										"value": {
+											"error": {
+												"code": "pending-cancel",
+												"details": {
+													"subscription_ids": [
+														"8b0e4c52-1f6a-4d3e-9b7c-2a5d6e8f9c01"
+													]
+												},
+												"message": "The action is not allowed: pending-cancel.",
 												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
 											}
 										}
@@ -17935,7 +18167,13 @@
 		},
 		"/bulk/delay-next-boxes/preview": {
 			"post": {
-				"description": "Judge which next boxes shipping in a window a bulk delay would move, box by box by `delay_next_box`'s rules for the actor's initiator, and keep the judgement for an hour for an apply. Nothing else changes, so it takes no `Idempotency-Key`. It runs as `merchant-staff` or `automation` only, never for one customer: `actor.on_behalf_of_customer_id` is not taken, and sending it is `400 invalid-request`.",
+				"description": "Beta: this operation can still change. Judge which next boxes shipping in a window a bulk delay would move, box by box by `delay_next_box`'s rules for the actor's initiator, and keep the judgement for an hour for an apply. Nothing else changes, so it takes no `Idempotency-Key`. It runs as `merchant-staff` or `automation` only, never for one customer: `actor.on_behalf_of_customer_id` is not taken, and sending it is `400 invalid-request`.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "preview_bulk_delay",
 				"security": [
 					{
@@ -18734,7 +18972,13 @@
 		},
 		"/bulk/replace-variant/preview": {
 			"post": {
-				"description": "Judge which lines holding `from_variant_id` on the next boxes shipping in a window a bulk replace would swap to `to_variant_id`, line by line by `swap_next_box_item`'s rules for the actor's initiator, with the subscription's fit, and keep the judgement for an hour for an apply. `stock` sets the new variant's stock against what the lines need; nothing is reserved. Nothing else changes, so it takes no `Idempotency-Key`. It runs as `merchant-staff` or `automation` only, never for one customer: `actor.on_behalf_of_customer_id` is not taken, and sending it is `400 invalid-request`.",
+				"description": "Beta: this operation can still change. Judge which lines holding `from_variant_id` on the next boxes shipping in a window a bulk replace would swap to `to_variant_id`, line by line by `swap_next_box_item`'s rules for the actor's initiator, with the subscription's fit, and keep the judgement for an hour for an apply. `stock` sets the new variant's stock against what the lines need; nothing is reserved. Nothing else changes, so it takes no `Idempotency-Key`. It runs as `merchant-staff` or `automation` only, never for one customer: `actor.on_behalf_of_customer_id` is not taken, and sending it is `400 invalid-request`.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "preview_bulk_variant_replace",
 				"security": [
 					{
@@ -19576,7 +19820,13 @@
 		},
 		"/subscriptions/{id}/reactivate": {
 			"post": {
-				"description": "Reactivate a cancelled subscription; a grouped subscription restarts its cancelled members. Shopify creates the contract first, so a refusal there writes nothing. `first_box` decides whether the first box is created today or waits a cycle.",
+				"description": "Beta: this operation can still change. Reactivate a cancelled subscription; a grouped subscription restarts its cancelled members. Shopify creates the contract first, so a refusal there writes nothing. `first_box` decides whether the first box is created today or waits a cycle. On an active subscription that is not grouped and has a pending cancel, it only withdraws the pending cancel: no contract is created and nothing restarts.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "reactivate_subscription",
 				"security": [
 					{
@@ -19658,7 +19908,7 @@
 											"next-cycle",
 											"now"
 										],
-										"description": "now (the default) creates the first box today; next-cycle waits a cycle.",
+										"description": "now (the default) creates the first box today; next-cycle waits a cycle. Ignored when the reactivation only withdraws a pending cancel.",
 										"example": "next-cycle"
 									}
 								},
@@ -19672,7 +19922,7 @@
 				},
 				"responses": {
 					"200": {
-						"description": "The reactivation landed. `group.subscription_ids` names the members it restarted.",
+						"description": "The reactivation landed. `group.subscription_ids` names the members it restarted, and `reactivate.pending_cancel_dropped` the subscription whose pending cancel it withdrew.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -19710,6 +19960,21 @@
 											],
 											"description": "Present on a grouped subscription, whose cancelled members are reactivated together."
 										},
+										"reactivate": {
+											"type": "object",
+											"properties": {
+												"pending_cancel_dropped": {
+													"type": "array",
+													"items": {
+														"type": "string"
+													},
+													"description": "The subscription when it was active with a pending cancel, which the reactivation withdrew and left active; empty when it was cancelled and restarted. A group reactivation never withdraws one."
+												}
+											},
+											"required": [
+												"pending_cancel_dropped"
+											]
+										},
 										"subscription": {
 											"type": "object",
 											"properties": {
@@ -19732,6 +19997,7 @@
 									},
 									"required": [
 										"next_box",
+										"reactivate",
 										"subscription"
 									]
 								}
@@ -20089,7 +20355,7 @@
 						}
 					},
 					"409": {
-						"description": "`not-cancelled`: Nothing to reactivate: neither the subscription nor any member of its group is cancelled.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`payment-method-missing`: The subscriber has no card a reactivation can bill.\n\n`subscription-held-for-migration`: The subscription, or a cancelled member of its group, is held while its migration is reconciled. It is decided after the rules above, before any contract is created.\n\n`shopify-refused`: Shopify refused the change to the subscription contract. A retry gets the same answer, so fix what `details.shopify_errors` names first. Nothing was written.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
+						"description": "`not-cancelled`: Nothing to reactivate: neither the subscription nor any member of its group is cancelled.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`payment-method-missing`: The subscriber has no card a reactivation can bill.\n\n`subscription-held-for-migration`: The subscription, or a cancelled member of its group, is held while its migration is reconciled. It is decided after the rules above, before any contract is created or a pending cancel withdrawn.\n\n`shopify-refused`: Shopify refused the change to the subscription contract. A retry gets the same answer, so fix what `details.shopify_errors` names first. Nothing was written.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -20624,7 +20890,13 @@
 		},
 		"/subscriptions/{id}/resume": {
 			"post": {
-				"description": "Resume a paused subscription, or drop a pending pause; a grouped subscription is resumed whole. `first_box` decides whether the first box is created today or waits a cycle.",
+				"description": "Beta: this operation can still change. Resume a paused subscription, or drop a pending pause; a grouped subscription is resumed whole. `first_box` decides whether the first box is created today or waits a cycle.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "resume_subscription",
 				"security": [
 					{
@@ -21692,7 +21964,13 @@
 		},
 		"/subscriptions/{id}/next-box/send-now": {
 			"post": {
-				"description": "Send the next box today and charge it, as the portal's Send Now does. Only Shopify can say whether a billing cycle can be charged today, so an allowed send now may still be refused with `billing-cycle-mismatch`.",
+				"description": "Beta: this operation can still change. Send the next box today and charge it, as the portal's Send Now does. Only Shopify can say whether a billing cycle can be charged today, so an allowed send now may still be refused with `billing-cycle-mismatch`.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "send_next_box_now",
 				"security": [
 					{
@@ -22165,7 +22443,7 @@
 						}
 					},
 					"409": {
-						"description": "`no-open-order`: The next box is not an order yet.\n\n`recovery-stopped`: The box's payment recovery has stopped, so nothing will charge it again: a send now is refused, and so is a delay to today.\n\n`send-now-disabled-by-merchant`: The merchant switched send now off for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`gift-date-fixed`: A gift's schedule does not move: a delay of a gift, or a send now asking `schedule: follow` on one.\n\n`incoming-inventory`: A line waits on incoming inventory.\n\n`inventory-pending`: A line's inventory is still pending.\n\n`shipping-today`: The box already ships today.\n\n`unassigned-items`: A line has no product assigned yet.\n\n`billing-cycle-mismatch`: Shopify has no billing cycle to charge today, so the box cannot be sent now. Nothing was changed.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
+						"description": "`no-open-order`: The next box is not an order yet.\n\n`pending-cancel`: The subscription, or one on the box, cancels once the box it waits on is paid or cancelled, so the box cannot be skipped, moved or sent now, and the subscription cannot be paused. `reactivate_subscription` withdraws the pending cancel.\n\n`recovery-stopped`: The box's payment recovery has stopped, so nothing will charge it again: a send now is refused, and so is a delay to today.\n\n`send-now-disabled-by-merchant`: The merchant switched send now off for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`gift-date-fixed`: A gift's schedule does not move: a delay of a gift, or a send now asking `schedule: follow` on one.\n\n`incoming-inventory`: A line waits on incoming inventory.\n\n`inventory-pending`: A line's inventory is still pending.\n\n`shipping-today`: The box already ships today.\n\n`unassigned-items`: A line has no product assigned yet.\n\n`billing-cycle-mismatch`: Shopify has no billing cycle to charge today, so the box cannot be sent now. Nothing was changed.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -22190,9 +22468,10 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `no-open-order`, `recovery-stopped`, `send-now-disabled-by-merchant`, `payment-in-flight`, `order-not-open`, `not-active`, `gift-role-required`, `gift-not-permitted`, `gift-date-fixed`, `incoming-inventory`, `inventory-pending`, `shipping-today`, `unassigned-items`, `billing-cycle-mismatch`, `idempotency-key-reused`, `request-in-progress`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `no-open-order`, `pending-cancel`, `recovery-stopped`, `send-now-disabled-by-merchant`, `payment-in-flight`, `order-not-open`, `not-active`, `gift-role-required`, `gift-not-permitted`, `gift-date-fixed`, `incoming-inventory`, `inventory-pending`, `shipping-today`, `unassigned-items`, `billing-cycle-mismatch`, `idempotency-key-reused`, `request-in-progress`.",
 													"x-extensible-enum": [
 														"no-open-order",
+														"pending-cancel",
 														"recovery-stopped",
 														"send-now-disabled-by-merchant",
 														"payment-in-flight",
@@ -22224,6 +22503,39 @@
 															"required": [
 																"projected_ship_date"
 															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"applies_to": {
+																	"type": "string",
+																	"enum": [
+																		"group"
+																	],
+																	"description": "Present when the refusal is the whole group's."
+																},
+																"group_id": {
+																	"type": "string",
+																	"description": "The group, on a group's refusal."
+																},
+																"subscription_ids": {
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	},
+																	"description": "The subscriptions, or the group's members, that wait to cancel. Absent on a delay, which gives the window's dates instead."
+																},
+																"earliest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the earliest ship date it may take."
+																},
+																"latest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the latest ship date it may take."
+																}
+															}
 														},
 														{
 															"type": "object",
@@ -22471,6 +22783,20 @@
 													"projected_ship_date": "2026-12-15"
 												},
 												"message": "The action is not allowed: no-open-order.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
+									"pending-cancel": {
+										"value": {
+											"error": {
+												"code": "pending-cancel",
+												"details": {
+													"subscription_ids": [
+														"8b0e4c52-1f6a-4d3e-9b7c-2a5d6e8f9c01"
+													]
+												},
+												"message": "The action is not allowed: pending-cancel.",
 												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
 											}
 										}
@@ -22865,7 +23191,13 @@
 		},
 		"/subscriptions/{id}/next-box/skip": {
 			"post": {
-				"description": "Skip the next box: cancel it whole, a group's shared box included, as the portal's skip does. A stale lock is skipped. Like any order cancel, it backs out of an offer on the box: a subscription the box's offer line started is cancelled, the one the path names included, and the customer can accept the offer again.",
+				"description": "Beta: this operation can still change. Skip the next box: cancel it whole, a group's shared box included, as the portal's skip does. A stale lock is skipped. Like any order cancel, it backs out of an offer on the box: a subscription the box's offer line started is cancelled, the one the path names included, and the customer can accept the offer again.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "skip_next_box",
 				"security": [
 					{
@@ -23329,7 +23661,7 @@
 						}
 					},
 					"409": {
-						"description": "`no-open-order`: The next box is not an order yet.\n\n`skip-disabled-by-merchant`: The merchant switched skipping off for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
+						"description": "`no-open-order`: The next box is not an order yet.\n\n`pending-cancel`: The subscription, or one on the box, cancels once the box it waits on is paid or cancelled, so the box cannot be skipped, moved or sent now, and the subscription cannot be paused. `reactivate_subscription` withdraws the pending cancel.\n\n`skip-disabled-by-merchant`: The merchant switched skipping off for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`not-active`: The subscription is paused or cancelled where it must be active.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -23354,9 +23686,10 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `no-open-order`, `skip-disabled-by-merchant`, `payment-in-flight`, `order-not-open`, `gift-role-required`, `gift-not-permitted`, `not-active`, `idempotency-key-reused`, `request-in-progress`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `no-open-order`, `pending-cancel`, `skip-disabled-by-merchant`, `payment-in-flight`, `order-not-open`, `gift-role-required`, `gift-not-permitted`, `not-active`, `idempotency-key-reused`, `request-in-progress`.",
 													"x-extensible-enum": [
 														"no-open-order",
+														"pending-cancel",
 														"skip-disabled-by-merchant",
 														"payment-in-flight",
 														"order-not-open",
@@ -23381,6 +23714,39 @@
 															"required": [
 																"projected_ship_date"
 															]
+														},
+														{
+															"type": "object",
+															"properties": {
+																"applies_to": {
+																	"type": "string",
+																	"enum": [
+																		"group"
+																	],
+																	"description": "Present when the refusal is the whole group's."
+																},
+																"group_id": {
+																	"type": "string",
+																	"description": "The group, on a group's refusal."
+																},
+																"subscription_ids": {
+																	"type": "array",
+																	"items": {
+																		"type": "string"
+																	},
+																	"description": "The subscriptions, or the group's members, that wait to cancel. Absent on a delay, which gives the window's dates instead."
+																},
+																"earliest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the earliest ship date it may take."
+																},
+																"latest_date": {
+																	"type": "string",
+																	"format": "date",
+																	"description": "On a delay, the latest ship date it may take."
+																}
+															}
 														},
 														{
 															"type": "object",
@@ -23583,6 +23949,20 @@
 													"projected_ship_date": "2026-12-15"
 												},
 												"message": "The action is not allowed: no-open-order.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
+									"pending-cancel": {
+										"value": {
+											"error": {
+												"code": "pending-cancel",
+												"details": {
+													"subscription_ids": [
+														"8b0e4c52-1f6a-4d3e-9b7c-2a5d6e8f9c01"
+													]
+												},
+												"message": "The action is not allowed: pending-cancel.",
 												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
 											}
 										}
@@ -23895,7 +24275,13 @@
 		},
 		"/subscriptions/{id}/next-box/items/{item_id}/swap": {
 			"post": {
-				"description": "Put another variant on one line of the next box, as the portal's Shopping v2 swaps a single line, decided by the rules the alternatives offer it by at the time of the write. A `variant_id` equal to the line's own is answered `200` with the box unchanged. The line is priced at the price the alternatives quoted. With `apply_to_subscription`, the subscription's option is set to the new variant's value as well, checked as `update_subscription_options` checks it; when that check refuses, nothing is swapped.",
+				"description": "Beta: this operation can still change. Put another variant on one line of the next box, as the portal's Shopping v2 swaps a single line, decided by the rules the alternatives offer it by at the time of the write. A `variant_id` equal to the line's own is answered `200` with the box unchanged. The line is priced at the price the alternatives quoted. With `apply_to_subscription`, the subscription's option is set to the new variant's value as well, checked as `update_subscription_options` checks it; when that check refuses, nothing is swapped.",
+				"x-mint": {
+					"metadata": {
+						"tag": "Beta"
+					}
+				},
+				"x-stability-level": "beta",
 				"operationId": "swap_next_box_item",
 				"security": [
 					{
