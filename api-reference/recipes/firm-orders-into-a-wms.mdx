@@ -125,7 +125,7 @@ A firm box can still change before it ships. A customer can skip it, delay it or
     Compare `boundary_date` with `to`. One call can't tell a store with no offset from a store whose boundary happens to fall on your `to`: both answer `boundary_date` equal to `to`. To tell them apart, ask again with another `to`, and see whether `boundary_date` moves with it.
 
     - **`boundary_date` is `to`, whatever `to` you send.** The store sets no offset, and `boundary_date` promises nothing. Read [A store with no offset](#a-store-with-no-offset): plan next week as complete only if it's within one cycle of the store's most frequent subscriptions.
-    - **`boundary_date` is after `to`.** Every subscription's next box in your window is counted. Plan the whole week from it, unless the store sells a cycle shorter than the gap from today to `to`. A box still open after its date, waiting on its charge or on stock, holds the subscription's next box (`excludeSubscriptionsWithOpenOrder`), so a weekly box can be missing from a full-week pull.
+    - **`boundary_date` is after `to`.** Every subscription's next box in your window is counted. Plan the whole week from it, unless the store sells a cycle shorter than the gap from today to `to`. A box still open after its date, waiting on its charge or on stock, holds the subscription's next box, so a weekly box can be missing from a full-week pull.
     - **`boundary_date` is on or before `to`.** Only the dates before `boundary_date` are complete. Plan the rest on a later pull, once they fall before the boundary.
 
     A window entirely past `boundary_date` isn't refused. It answers `200` with the few boxes already moved there.
