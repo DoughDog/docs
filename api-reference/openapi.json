@@ -1360,7 +1360,7 @@
 	"paths": {
 		"/subscriptions/{id}/offers/{offer_id}/accept": {
 			"post": {
-				"description": "Beta: this operation can still change. Take a save offer for the subscriber, as the portal's cancel flow takes one: a discount on the next charge, or a free gift on the next box. `reason_id` and the offer must be one of the reasons and its offers `get_cancellation_options` lists, and a free gift takes the picked `variant_id`. Only a `customer` or `agent` initiator takes one. A grouped subscription takes it on each member it reaches.",
+				"description": "Beta: this operation can still change. Take a save offer for the subscriber, as the portal's cancel flow takes one: a discount on the next charge, or a free gift on the next box. `reason_id` and the offer must be one of the reasons and its offers `get_cancellation_options` lists, with a `comment` when the reason's comment box asks for one, and a free gift takes the picked `variant_id`. Only a `customer` or `agent` initiator takes one. A grouped subscription takes it on each member it reaches.",
 				"x-mint": {
 					"metadata": {
 						"tag": "Beta"
@@ -1452,6 +1452,11 @@
 											"initiator"
 										],
 										"description": "Who the write is made for, recorded with it."
+									},
+									"comment": {
+										"type": "string",
+										"minLength": 1,
+										"description": "The subscriber's comment on the reason, saved on the cancel-flow attempt. Required by a reason whose comment is required, and refused by one whose comment is disabled."
 									},
 									"reason_id": {
 										"type": "string",
@@ -1560,7 +1565,7 @@
 						}
 					},
 					"400": {
-						"description": "`invalid-cancel-reason`: `reason_id` is not a reason of the cancel flow `get_cancellation_options` shows, or the offer is not one of that reason's offers. Nothing was written.\n\n`invalid-request`: A parameter or field is malformed; `details.issues` names each one.\n\n`missing-idempotency-key`: A write without an `Idempotency-Key` header.",
+						"description": "`invalid-cancel-reason`: `reason_id` is not a reason of the cancel flow `get_cancellation_options` shows, or the offer is not one of that reason's offers. Nothing was written.\n\n`comment-required`: The reason's comment box is required and no `comment` was sent. Nothing was written.\n\n`invalid-request`: A parameter or field is malformed; `details.issues` names each one.\n\n`missing-idempotency-key`: A write without an `Idempotency-Key` header.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -1579,9 +1584,10 @@
 											"properties": {
 												"code": {
 													"type": "string",
-													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `invalid-cancel-reason`, `invalid-request`, `missing-idempotency-key`.",
+													"description": "Stable: branch on it. Treat a code you do not recognise by the HTTP status. Known values: `invalid-cancel-reason`, `comment-required`, `invalid-request`, `missing-idempotency-key`.",
 													"x-extensible-enum": [
 														"invalid-cancel-reason",
+														"comment-required",
 														"invalid-request",
 														"missing-idempotency-key"
 													]
@@ -1657,6 +1663,16 @@
 												"code": "invalid-cancel-reason",
 												"details": {},
 												"message": "That reason is not one of the subscription's cancellation reasons.",
+												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+											}
+										}
+									},
+									"comment-required": {
+										"value": {
+											"error": {
+												"code": "comment-required",
+												"details": {},
+												"message": "That reason requires a comment.",
 												"request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
 											}
 										}
@@ -24853,7 +24869,7 @@
 						}
 					},
 					"409": {
-						"description": "`not-active`: The subscription is paused or cancelled where it must be active.\n\n`no-open-order`: The next box is not an order yet.\n\n`swap-disabled-by-merchant`: The merchant has not turned swaps on for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`inventory-pending`: A line's inventory is still pending.\n\n`swap-window-closed`: The swap window has closed: the box ships within the merchant's swap window, or has no ship date.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`item-not-swappable`: A line the swap does not take: a renewal, add-on, add-on-offer, free-gift or storefront line, a line with no subscription, or, for a `customer` or `agent` initiator, a line an accepted offer put on the box. The subscriber removes an offer's line instead, since a swap would lose the offer's price.\n\n`variant-not-eligible`: The variant is not one the alternatives offer for the line.\n\n`price-mismatch`: On a gift, the variant's Shopify price is not the line's.\n\n`sold-out`: The primary location does not cover the line's quantity, at the check before the write or because the last unit went to another swap. Nothing was changed.\n\n`order-changed`: Another write changed the box while the swap ran, another swap holds it, or a retried swap was rolled back. Read the box again, and retry with a new `Idempotency-Key`.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body, or for a swap to another variant. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
+						"description": "`not-active`: The subscription is paused or cancelled where it must be active.\n\n`no-open-order`: The next box is not an order yet.\n\n`swap-disabled-by-merchant`: The merchant has not turned swaps on for their portal. Binds a `customer` initiator only.\n\n`payment-in-flight`: A charge is in progress on the box: it is retrying, locked, or a stale lock where the action waits for it; or it retries a payment handed over at migration (`state: retry-replacement`).\n\n`order-not-open`: The box is processing, shipped or cancelled by the time of the write.\n\n`inventory-pending`: A line's inventory is still pending.\n\n`swap-window-closed`: The swap window has closed: the box ships within the merchant's swap window, or has no ship date.\n\n`gift-role-required`: A gift, and a `customer` or `agent` initiator that did not name whom it acts for: pass `actor.on_behalf_of_customer_id`.\n\n`gift-not-permitted`: The gift's state or the caller's gift role forbids the action. Staff and automation never change a gift.\n\n`item-not-swappable`: A line the swap does not take: a renewal, add-on, add-on-offer, free-gift or storefront line, a line with no subscription, or, for a `customer` or `agent` initiator, a line an accepted offer put on the box. The subscriber removes an offer's line instead, since a swap would lose the offer's price.\n\n`variant-not-eligible`: The variant is not one the alternatives offer for the line.\n\n`price-mismatch`: On a gift, the variant's Shopify price is not the line's.\n\n`sold-out`: The primary location does not cover the line's quantity, at the check before the write or because the last unit went to another swap. Nothing was changed.\n\n`order-changed`: Another write changed the box while the swap ran, another swap holds it, or the swap was rolled back, for example because Shopify gave no clear answer on the new variant's stock: nothing was written and the box is open as it was. Also answered, on an unchanged box, while the line's item is being received into inventory from a purchase order: wait a few minutes before the retry. A retry with the same key answers the same. Read the box again, and retry with a new `Idempotency-Key`.\n\n`idempotency-key-reused`: The `Idempotency-Key` was already used for a request with a different body, or for a swap to another variant. Send a new key.\n\n`request-in-progress`: A request with the same `Idempotency-Key` is still running. Retry the same request after `Retry-After` seconds.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
@@ -25460,7 +25476,7 @@
 						}
 					},
 					"503": {
-						"description": "`outcome-unknown`: The swap with this `Idempotency-Key` is still running, its inventory outcome is uncertain and support must close it, or it landed and the box after it could not be read. Retry with the same key.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
+						"description": "`outcome-unknown`: The swap with this `Idempotency-Key` is still running; or its write to the box could not be confirmed and support must close it; or it landed and the box after it could not be read. Retry with the same key.\n\n`service-unavailable`: A service the request depends on is down, and nothing was written. Retry the same request after `Retry-After` seconds. One exception: the database applied the write and its reply was lost. That change stands, and a same-key retry that does not find it runs the write again or is refused by the state the write left.",
 						"headers": {
 							"X-Request-Id": {
 								"description": "The request's id: the caller's own when it sent a valid one (1 to 128 of `A-Z a-z 0-9 . _ : -`), generated otherwise.",
