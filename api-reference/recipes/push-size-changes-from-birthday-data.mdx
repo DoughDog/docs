@@ -1,0 +1,250 @@
+---
+title: "Push size changes from birthday data"
+description: "Run a script that moves each subscription to the right size when a birthday comes round"
+---
+
+Your store keeps birthday data, and a birthday often means a new size. This recipe runs a script, as `merchant-staff` or `automation`, that moves each subscription to the size it needs. Dough Dog then decides which box the new size reaches.
+
+The script makes three calls per subscriber:
+
+1. [`find_customer`](/api-reference/find/find-customer) finds the subscription.
+2. [`get_subscription_options`](/api-reference/options/get-subscription-options) reads its size and the sizes it can take.
+3. [`update_subscription_options`](/api-reference/options/update-subscription-options) writes the new size.
+
+<Note>
+  Every request follows the [conventions](/api-reference/conventions): the `Authorization` header, the `actor` block, the `Idempotency-Key` header and the error envelope. Read that page first.
+</Note>
+
+## Before you start
+
+- **A key with `subscriptions:write`.** The first two calls need `subscriptions:read` only, so you can build them with a read-only key. See [Make your first calls](/api-reference/overview#make-your-first-calls).
+- **An initiator for the script.** Use `automation` for a script that runs on a schedule, or `merchant-staff` for one a person on your team starts. Both act for the merchant, and this recipe works the same with either. [`whoami`](/api-reference/me/whoami) lists the ones your key may use in `key.allowed_initiators`. The examples below use `merchant-staff`.
+- **A test subscriber.** Make your first writes against a test subscriber on the merchant's own store, so the merchant sees every effect in their admin.
+
+## 1. Find the subscription
+
+If your data holds the customer's email, find the customer with it. You can pass `shopify_customer_id` instead, but not both.
+
+```bash
+curl "https://api.doughdog.co/v1/customers?email=parent@example.com" \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+```json
+{
+  "customers": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "email": "parent@example.com",
+      "name": "Alex Example",
+      "shopify_customer_id": "1234567890",
+      "subscriptions": [
+        {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "status": "active",
+          "is_gift": false,
+          "is_prepaid": false,
+          "group_id": null,
+          "product": null,
+          "product_type": {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "Monthly box"
+          },
+          "options": [{ "name": "Size", "value": "Small" }],
+          "theme": "surprise",
+          "frequency": { "count": 1, "interval": "month" },
+          "billing_frequency": { "count": 1, "interval": "month" },
+          "paused_until": null,
+          "shopify_contract_id": "9876543210",
+          "created_at": "2026-10-01T12:00:00.000Z",
+          "next_box": { "ship_date": "2027-01-12", "state": "open" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **`customers`** can hold more than one customer, since an email isn't unique. It's empty when nobody matches. When it doesn't hold exactly one customer, flag the birthday for a person.
+- **`subscriptions`** lists every subscription in every status, newest first. Pick the one your birthday is for. Hold back a `paused` or `draft` subscription and run it again once it's `active`: its size doesn't change until you write it. Leave out a `cancelled` one, and flag one whose `is_gift` is `true` for a person: this script can't change a gift. See [Handle a refusal](#handle-a-refusal).
+- **`options`** shows the size the subscription holds now.
+
+If you already store Dough Dog's subscription ids, skip this call.
+
+## 2. Read the sizes
+
+```bash
+curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111/options \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+```json
+{
+  "product_type": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "name": "Monthly box"
+  },
+  "options": [
+    { "name": "Size", "current": "Small", "values": ["Large", "Medium", "Small"] }
+  ],
+  "actions": {
+    "options_change": { "allowed": true, "details": { "applies_to": "following-box" } }
+  }
+}
+```
+
+Decide from this answer whether to write:
+
+- **`current`** is the size today. If it already is the new size, skip the write, unless an earlier write answered `following-box` and you're trying again for the next box (see [step 3](#3-write-the-new-size)). This check is for a new change only: if you stored a key for this birthday and have no final answer under it, retry with that key without this check. The size may be stored while the box's re-pick wasn't queued yet, and the retry finishes it.
+- **`values`** are the sizes offered for it. If your new size isn't in the list, don't send it: map it to a listed value, or flag the subscriber for a person.
+- **`actions.options_change.allowed`** says whether a change is allowed now. When it's `false`, skip the write. `reason` says why, and [Handle a refusal](#handle-a-refusal) says what to do about each code.
+
+  The read judges the change for your key's `default_initiator` (see [`whoami`](/api-reference/me/whoami)), not for the initiator your script writes as. On a gift, a key whose default is `customer` or `agent` reads `gift-role-required`, where your write would answer `gift-not-permitted`. Treat both as a gift: flag it for a person.
+- **`actions.options_change.details.applies_to`** says which box a change would reach: `next-box` or `following-box`.
+
+A cancelled subscription answers like this (shortened):
+
+```json
+{
+  "actions": {
+    "options_change": {
+      "allowed": false,
+      "reason": "not-active",
+      "details": { "status": "cancelled" }
+    }
+  }
+}
+```
+
+Names and values are matched without regard to case, so `size` and `Size` name the same option.
+
+## 3. Write the new size
+
+Send the `actor` block, the option to set and an `Idempotency-Key`:
+
+```bash
+curl -X PATCH https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111/options \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 0f8b5c2e-7a41-4d6b-9e3a-5c1d2b7f8a90" \
+  -d '{
+    "actor": { "initiator": "merchant-staff", "note": "Birthday size update" },
+    "options": [{ "name": "Size", "value": "Large" }]
+  }'
+```
+
+- **`actor.note`** (up to 500 characters) is kept with the change, for the merchant. Say which job made it.
+- **`options`** names the one option you change, under the name the subscription already holds: the `name` in step 2's `options` whose `current` isn't `null`. The API changes a subscription that holds at most one option. If every `current` is `null`, use the option's `name` from step 2.
+- **`Idempotency-Key`** is a new random value, such as a UUID, for each change. Store it with the birthday until the change succeeds, so a retry sends the same key. When a refusal calls for a new key, replace the stored one too: see [Handle a refusal](#handle-a-refusal) and [Retry safely](#retry-safely).
+
+Don't send a `theme` field. The theme can't be changed through the API, and the request is refused with `400 invalid-request`.
+
+The answer is `200`:
+
+```json
+{
+  "subscription": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "options": [{ "name": "Size", "value": "Large" }]
+  },
+  "applied_to": "following-box",
+  "repick": { "status": "not-needed" },
+  "next_box": {
+    "order_id": "44444444-4444-4444-8444-444444444444",
+    "ship_date": "2027-01-12",
+    "state": "open",
+    "items": [
+      {
+        "item_id": "55555555-5555-4555-8555-555555555555",
+        "type": "swapped",
+        "quantity": 1,
+        "product": { "id": "66666666-6666-4666-8666-666666666666", "title": "Monthly box - Stripes" },
+        "variant": {
+          "id": "gid://shopify/ProductVariant/1234567890",
+          "title": "Small",
+          "sku": "MB-STRIPES-S",
+          "option_values": [{ "name": "Size", "value": "Small" }]
+        },
+        "swappable": true
+      }
+    ]
+  }
+}
+```
+
+`next_box` is shortened here. It's the subscription's next box, with the same fields as [`get_next_box`](/api-reference/next-box/get-next-box).
+
+The size is stored whenever the answer is `200`. `applied_to` and `repick` say which box it reaches:
+
+| `applied_to` | `repick.status` | What happens |
+| --- | --- | --- |
+| `next-box` | `queued` | Dough Dog picks the next box again in the new size. |
+| `next-box` | `not-needed` | The next box isn't picked yet, so its pick uses the new size. Or you sent the size the subscription already holds, and the box already holds items in that size. |
+| `following-box` | `not-needed` | The next box ships as it is. The new size starts with the box after it. |
+
+In the example, the subscriber swapped the item on the next box, so the box keeps its `Small` item and the new size starts with the following box. A change also reaches only the following box when, for example, the swap window of a box that's already picked has closed, the box is locked, or another re-pick of it is running.
+
+A `following-box` answer can be temporary: the re-pick couldn't be queued, or another re-pick was running. To try again for the next box, read the options again later. If `applies_to` is `next-box`, send the same size with a new key, even though `current` already matches. The box is picked again only when its items don't fit the size, so this never starts a second re-pick.
+
+Read `applied_to` from the write's answer, not from your earlier read: the box can change between the two calls.
+
+### Grouped subscriptions
+
+A size belongs to one subscription, even in a group (`group_id` isn't `null`). Write to each member whose size changed; the other members keep theirs. When the answer is `next-box` with `queued`, Dough Dog picks the group's shared box again.
+
+## Handle a refusal
+
+A refused write changes nothing. Branch on `error.code` and `error.details`, never on `error.message`:
+
+```json
+{
+  "error": {
+    "code": "invalid-option-value",
+    "message": "The action is not allowed: invalid-option-value.",
+    "details": { "valid_values": ["Large", "Medium", "Small"] },
+    "request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+  }
+}
+```
+
+| Status | `code` | `details` | What your script does |
+| --- | --- | --- | --- |
+| `400` | `invalid-option-value` | `valid_values` | No product offers that size. Map your size to one in `valid_values`, or flag the subscriber. |
+| `400` | `invalid-option-name` | `valid_names` | The product type has no option with that name. Use a name from `valid_names`. |
+| `400` | `multiple-options-unsupported` | — | The API changes a subscription that holds one option. You sent more than one, or one under another name than the option it holds, or the subscription already holds two. Send the one option under its held name, or flag the subscription for a person. |
+| `400` | `invalid-request` | `issues` | The body is malformed, for example an empty `options` list or a `theme` field. Fix each field `issues` names. |
+| `400` | `missing-idempotency-key` | — | Add the `Idempotency-Key` header. |
+| `403` | `initiator-not-allowed` | `allowed_initiators` | Your key may not use the `actor.initiator` you sent. Use one from `allowed_initiators`, or ask Dough Dog for a key that can use it. |
+| `403` | `insufficient-scope` | `required_scope` | Your key can only read. Ask for a key with `subscriptions:write`. |
+| `404` | `not-found` | — | No subscription in this store has that id. Find it again with `find_customer`. |
+| `409` | `not-active` | `status` | The subscription isn't active: `status` says what it is, for example `paused` or `cancelled`. Skip it. If it becomes active again, its size is still the old one: try again then, with a new key. |
+| `409` | `gift-not-permitted` | `gift_state`, and `role` when you act for someone | The subscription is a gift. `merchant-staff` and `automation` never change a gift: flag it for a person. A read can answer `gift-role-required` for the same gift: see [step 2](#2-read-the-sizes). |
+| `409` | `idempotency-key-reused` | `original_request_id` | You used this key for a different change. Send a new key. |
+| `409` | `request-in-progress` | `retry_after_seconds` | A request with this key is still running. Wait `Retry-After` seconds, then retry the same request. |
+
+A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404`, a `409` or an `invalid-option-value`, is stored with its key, so the same key would replay it for 24 hours: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Never switch keys while an earlier attempt under the old key may still be running: after a `5xx` or no answer, retry that key until it answers something other than `409 request-in-progress`. Then read the options again before you send under a new key: that attempt may have landed. Treat a code that isn't in this table by its status: an unknown `409` is still a refusal.
+
+The two reads refuse less. `get_subscription_options` answers `404 not-found` for an id that isn't in this store. `find_customer` answers `400` when the lookup is malformed: `lookup-param-required` with neither `email` nor `shopify_customer_id`, `lookup-ambiguous` with both, and `invalid-request` for an empty email or a Shopify id in neither form.
+
+A key that the gateway refuses gets a `401` or `403` with a `{"message": "..."}` body and no `error.code`. Nothing ran: once the key works, retry with the same `Idempotency-Key`. See [Refused at the gateway](/api-reference/conventions#refused-at-the-gateway).
+
+## Retry safely
+
+Retry with the **same** `Idempotency-Key` and the same body whenever you don't know whether a write finished.
+
+- **The first request finished.** You get its stored answer, with `Idempotent-Replayed: true`.
+- **`500 internal-error`, a timeout or a dropped connection.** Retry the same request. After a timeout or a dropped connection, if the first one finished, you get its answer. Otherwise, and always after a `500`, the retry runs again and sets the same size.
+- **`503 outcome-unknown`.** The size may have been stored, and the subscription couldn't be read after it. Retry with the same key: it writes the same size again and starts no second re-pick.
+- **`503 service-unavailable`.** The size wasn't stored. Retry the same request after `Retry-After` seconds. One rare exception: the database stored it and its reply was lost. The retry then writes the same size again. Unlike the general advice in [Conventions](/api-reference/conventions#retries-and-idempotency), you don't need to read the subscription first: rewriting the same size is harmless, and the retry queues a re-pick the first attempt may not have reached.
+- **`429`.** The gateway refused the request before anything ran. Keep the same `Idempotency-Key` and back off, starting at 1 second and doubling up to 30 seconds, with jitter. See [Rate limits](/api-reference/conventions#rate-limits).
+
+We keep a key for 24 hours after the last request that ran under it.
+
+No bulk operation sets a size you choose for each subscription, so a script like this makes one write per subscription. Pace the writes, and treat each `429` as above.
+
+## Next steps
+
+- [Conventions](/api-reference/conventions): headers, errors, retries and the gateway's responses
+- [`find_customer`](/api-reference/find/find-customer)
+- [`get_subscription_options`](/api-reference/options/get-subscription-options)
+- [`update_subscription_options`](/api-reference/options/update-subscription-options)
