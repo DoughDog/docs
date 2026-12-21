@@ -346,6 +346,7 @@ The rules of a skip and a swap:
 | Status | `code` | `details` | What the macro does |
 | --- | --- | --- | --- |
 | `409` | `no-open-order` | `projected_ship_date` | The next box isn't an order yet. Tell the agent the date it's planned for. Nothing can be skipped or swapped until it's an order. |
+| `409` | `pending-cancel` | `subscription_ids` | Skip only. A subscription on the box waits to cancel once this box is paid: the customer chose the cancel flow's last box. It can be another subscription on a shared box, not the one you named. Don't offer **Skip**. If the customer changed their mind, [`reactivate_subscription`](/api-reference/save-or-cancel/reactivate-subscription) on each subscription in `subscription_ids` withdraws its pending cancel. It can't for a member of a group: leave that to a person. |
 | `409` | `not-active` | `status` | The subscription isn't active: `status` says what it is, for example `cancelled`. |
 | `409` | `payment-in-flight` | `state`, and `locked_at` on a locked box | A charge is in progress on the box. It can't be changed now. |
 | `409` | `order-not-open` | `state` | The box is processing, shipped or cancelled. Read the box again: the next box may be another one. |
@@ -396,7 +397,7 @@ Retry with the **same** `Idempotency-Key` and the same body when you don't know 
 
 On a `503`:
 
-- **`outcome-unknown`.** The skip or the swap may have been made, or a swap may still be running, and the box after it couldn't be read. Retry with the same key. If a swap keeps answering `outcome-unknown`, its inventory outcome is uncertain and support must close it: quote the `request_id` to support.
+- **`outcome-unknown`.** The skip or the swap may have been made, and the box after it couldn't be read. A skip may also have been made and then failed to finish, or a swap may still be running. Retry with the same key. If a swap keeps answering `outcome-unknown`, its inventory outcome is uncertain and support must close it: quote the `request_id` to support.
 - **`service-unavailable`.** Nothing was skipped. Retry after `Retry-After` seconds. Nothing was swapped either, with one rare exception: the database made the swap and its reply was lost. A timeout can hide that `503` too, so before you retry a swap, read the box. If the item is gone and the box holds the chosen variant in its place, the swap landed: don't retry. If you sent `apply_to_subscription: true`, the option may not have been kept: check it, and set it with [`update_subscription_options`](/api-reference/options/update-subscription-options) if needed.
 
 We keep a key for 24 hours after the last request that ran under it.
