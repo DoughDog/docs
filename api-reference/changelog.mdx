@@ -3,10 +3,12 @@ title: "Changelog"
 description: "Every release of the Dough Dog API, and from version 1.0.0 every change to the platform's rules"
 ---
 
-Each entry names a release by its version and date. The version matches `api_version` in [`whoami`](/api-reference/me/whoami). From version 1.0.0, the changelog also lists every change to the platform's rules, which can allow or refuse an action without a new version. See [Versions and changes](/api-reference/conventions#versions-and-changes).
+Each release has an entry with its version and date. The version matches `api_version` in [`whoami`](/api-reference/me/whoami). From version 1.0.0, the changelog also lists every change to the platform's rules, which can allow or refuse an action without a new version.
+
+Version 1.0.0 ships with every operation in Beta. From then on, each change to a Beta operation, its removal included, is listed here at least a week before it ships, unless it fixes a security hole. That notice is an entry of its own, dated the day it's posted, and names the operation, the change and the release it ships in. Each promotion to stable is listed with its release. See [Versions and changes](/api-reference/conventions#versions-and-changes).
 
 <Update label="2026-12-08" description="v0.1.0">
-  The first preview of the Dough Dog API, at `https://api.doughdog.co/v1`. Until version 1.0.0, any part of it can change, and a change can ship without a new entry here.
+  The first version of the Dough Dog API, at `https://api.doughdog.co/v1`. Until version 1.0.0, any part of it can change, and a change can ship without a new entry here.
 
   - **Me**: `whoami`.
   - **Find**: `find_customer`, `get_subscription`, `list_customer_orders` and `list_customer_subscriptions`.

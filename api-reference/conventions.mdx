@@ -86,16 +86,18 @@ Every error the API returns has one shape:
 }
 ```
 
-- **`code`** is in kebab case and, from version 1.0.0, stable. Branch on it.
-- **`details`** holds the facts a program needs to act. Each code documents its own keys, which are part of the contract from version 1.0.0.
+- **`code`** is in kebab case. Branch on it.
+- **`details`** holds the facts a program needs to act. Each code documents its own keys.
 - **`message`** is for a person reading a log. It can change, so never branch on it.
 - **`request_id`** is the request's `X-Request-Id`. On a replay, it is the first request's. Quote it to support.
+
+From version 1.0.0, this shape is fixed on every operation. So are the codes that come from the conventions on this page rather than from an operation's rules, and their `details` keys: `invalid-request`, `missing-idempotency-key`, `invalid-cursor`, `insufficient-scope`, `initiator-not-allowed`, `not-found`, `idempotency-key-reused`, `request-in-progress`, `internal-error`, `service-unavailable` and `outcome-unknown`. Any other code is the operation's own. It and its `details` keys follow the operation's label: fixed once the operation is stable, and open to change while it's Beta. See [Versions and changes](#versions-and-changes).
 
 | Status | Meaning |
 | --- | --- |
 | `400` | The request is invalid. `invalid-request` lists each bad field in `details.issues`, as `{path, code, message}` |
 | `403` | The key lacks the scope (`insufficient-scope`), or may not assert the initiator (`initiator-not-allowed`) |
-| `404` | What the request names isn't found for this store |
+| `404` | What the request names isn't found for this store (`not-found`) |
 | `409` | The rules refuse the action, or the `Idempotency-Key` conflicts. The code says why |
 | `500` | Something failed on our side (`internal-error`). Quote the `request_id` to support |
 | `503` | A service is down (`service-unavailable`), or a write may have been made, in whole or in part, and isn't confirmed (`outcome-unknown`). See [Retries and idempotency](#retries-and-idempotency) |
@@ -185,7 +187,13 @@ From version 1.0.0, the [changelog](/api-reference/changelog) lists every change
 
 These commitments bind from version 1.0.0.
 
-`/v1` changes only by adding. Every request that works on a `/v1` release from 1.0.0 on keeps working on every later one, does the same thing, and gets a response that a caller following this page already handles.
+Each operation is either **Beta** or **stable**. Version 1.0.0 ships with every operation in Beta. Each one is later promoted to stable, in a minor release, or removed.
+
+The version in [`whoami`](/api-reference/me/whoami)'s `api_version` and in the spec is one number. The minor version rises with each additive release, and the patch version with each fix. Every release is on the [changelog](/api-reference/changelog).
+
+### Stable operations
+
+A stable operation changes only by adding. Every request to it that works on a `/v1` release since its promotion keeps working on every later one, does the same thing, and gets a response that a caller following this page already handles.
 
 | Additive, ships in `/v1` | Breaking, needs `/v2` |
 | --- | --- |
@@ -193,9 +201,19 @@ These commitments bind from version 1.0.0.
 | A new optional request field or header that changes nothing when absent, or a new accepted value | A new required field, or tighter validation |
 | A new response field, header, code or value | Removing or renaming a field, code or value, or changing its type or meaning |
 
-The version in [`whoami`](/api-reference/me/whoami)'s `api_version` and in the spec is one number. The minor version rises with each additive release, and the patch version with each fix. Every release is on the [changelog](/api-reference/changelog).
+A stable operation, or a field on one, can be marked deprecated, to steer new callers elsewhere. It keeps working for as long as `/v1` does.
 
-A field or operation can be marked deprecated, to steer new callers elsewhere. It keeps working for as long as `/v1` does.
+A stable operation never goes back to Beta.
+
+### Beta operations
+
+A Beta operation has a **Beta** tag beside its name in the sidebar, and its description starts with "Beta: this operation can still change." It can still change what it takes and answers, its own error codes included, or be removed:
+
+- **You get a week's notice.** Each change to a Beta operation, its removal included, is on the [changelog](/api-reference/changelog) at least a week before it ships. A security fix may ship without that notice.
+- **Beta ends within 90 days of production access.** Within 90 days of the first day any merchant's production key can call it, a Beta operation is promoted to stable or removed. Operations are promoted or removed one at a time.
+- **A promotion carries no breaking change.** Any breaking change to a Beta operation ships in a release before the one that promotes it: change, release, then promote. From its promotion on, it's held to what that earlier release shipped.
+
+Beta never covers the conventions on this page that every operation shares. The error format and the shared codes listed under [Errors](#errors), idempotency, paging and scopes stay the same on a Beta operation as on a stable one. If a Beta operation's own code changes, a caller that treats an unknown code by its HTTP status, as [Codes and other values can grow](#codes-and-other-values-can-grow) says, still handles it.
 
 ### Retiring `/v1`
 
