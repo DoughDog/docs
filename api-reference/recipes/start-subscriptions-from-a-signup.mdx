@@ -1,0 +1,315 @@
+---
+title: "Start subscriptions from your own signup"
+sidebarTitle: "Start subscriptions from a signup"
+description: "Start a Dough Dog subscription from your own signup page, for a customer whose card you saved in Shopify"
+---
+
+You run a signup page of your own for a Dough Dog store. A new subscriber picks a plan, a size and how often a box ships, and pays with a card. This recipe starts their subscription in Dough Dog without a Shopify checkout: you save the customer and their card in Shopify, then Dough Dog starts the subscription on the plan they picked.
+
+Dough Dog charges nothing at signup. The first box ships on the date you send, and Dough Dog charges for it then, as for any other subscription. If your signup takes a payment of its own, that's a separate charge.
+
+Your signup makes these calls:
+
+1. Shopify's `customerCreate` creates the customer.
+2. Shopify's `customerPaymentMethodRemoteCreate` imports their card.
+3. Shopify's `customerPaymentMethod` reads the card until the import has finished.
+4. [`list_plans`](/api-reference/start/list-plans) lists what the subscriber can sign up for, with the price and the shipping to their address.
+5. [`start_subscription`](/api-reference/start/start-subscription) starts the subscription.
+6. [`get_subscription`](/api-reference/find/get-subscription) reads the subscription back.
+
+<Note>
+  Every Dough Dog request follows the [conventions](/api-reference/conventions): the `Authorization` header, the `actor` block, the `Idempotency-Key` header and the error envelope. Read that page first.
+</Note>
+
+## Before you start
+
+- **A key with `subscriptions:create` and `subscriptions:read`.** `start_subscription` needs `subscriptions:create`, which no other scope grants. `list_plans`, `get_subscription` and `whoami` need `subscriptions:read`. Call [`whoami`](/api-reference/me/whoami): `features` lists `start` only when your key holds `subscriptions:create`.
+- **An initiator the start takes.** `start_subscription` takes `customer`, `merchant-staff` and `automation`. Send `customer` when the subscriber signs up on your page. `agent` gets `403 initiator-not-allowed`, even from a key issued for it. `whoami` lists your key's initiators in `key.allowed_initiators`.
+- **A Shopify app on the store that can import cards.** Steps 1 to 3 call Shopify's Admin GraphQL API with your own app, not Dough Dog. Importing a card needs the `write_customer_payment_methods` access scope, which Shopify approves. Ask Shopify for it before you build.
+- **The store's time zone.** `first_box_date` is a calendar date in the store's time zone, not yours. `whoami` gives it in `tenant.time_zone`.
+- **A test customer.** Start your first subscriptions for a test customer of the merchant's own store, with a first box date far enough ahead to cancel before it. The merchant sees every effect in their Shopify admin.
+
+## 1. Create the customer in Shopify
+
+Create the customer with the email they signed up with:
+
+```graphql
+mutation {
+  customerCreate(input: { email: "customer@example.com", firstName: "Sam", lastName: "Example" }) {
+    customer { id }
+    userErrors { field message }
+  }
+}
+```
+
+Keep the customer's `id`, such as `gid://shopify/Customer/1234567890`. It's the `external_customer_id` you send in step 5.
+
+The customer needs an email. The subscriber signs in to the store's customer portal with it, so a customer without one gets `409 customer-email-missing`.
+
+## 2. Import the card
+
+Import the card your signup saved in Stripe:
+
+```graphql
+mutation {
+  customerPaymentMethodRemoteCreate(
+    customerId: "gid://shopify/Customer/1234567890"
+    remoteReference: { stripePaymentMethod: { customerId: "cus_example", paymentMethodId: "pm_example" } }
+  ) {
+    customerPaymentMethod { id }
+    userErrors { field message }
+  }
+}
+```
+
+Keep the payment method's `id`, such as `gid://shopify/CustomerPaymentMethod/abc123`. It's the `payment_method_id` you send in step 5.
+
+## 3. Read the card until it's ready
+
+Shopify imports the card after the mutation returns. Until then, the payment method has no `instrument`. Read it until it has one, or until it's revoked:
+
+```graphql
+query {
+  customerPaymentMethod(id: "gid://shopify/CustomerPaymentMethod/abc123", showRevoked: true) {
+    id
+    instrument { __typename }
+    revokedAt
+    revokedReason
+  }
+}
+```
+
+- **`instrument`** isn't `null`: the card is ready. Go on to step 4.
+- **`revokedAt`** isn't `null`: Shopify revoked the card. Ask the subscriber for another card, and import it as in step 2.
+- **Both are `null`**: the import is still running. Read it again after a few seconds.
+
+Dough Dog also waits a few seconds for a card that is still importing. A card that is still importing after that gets `409 payment-method-importing`: see [step 5](#a-card-still-importing).
+
+## 4. List the plans
+
+List what the subscriber can sign up for. Pass their address's country and province, so each frequency option carries its shipping there:
+
+```bash
+curl "https://api.doughdog.co/v1/plans?ship_to_country=US&ship_to_province=NY" \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+```json
+{
+  "plans": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "name": "Tee of the month",
+      "kind": "dynamic",
+      "items": [
+        {
+          "product": null,
+          "product_type": {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "Monthly box"
+          },
+          "options": [{ "name": "Size", "values": ["S", "M", "L"] }],
+          "frequencies": [
+            {
+              "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              "frequency": { "count": 1, "interval": "month" },
+              "price": { "amount_cents": 2500, "currency_code": "USD" },
+              "shipping": { "amount_cents": 500, "currency_code": "USD" }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "next_cursor": null
+}
+```
+
+Build your signup page from this list:
+
+- **`plans`** holds only what can be started now. A plan, an item or a frequency option that `start_subscription` would refuse as `plan-not-offered` isn't listed.
+- **`items`** are what a subscriber can be sent. On a `fixed` plan, each item is one `product`. On a `dynamic` plan, each item is a `product_type`, and Dough Dog picks the products for each box. Exactly one of the two is set.
+- **`options`** is the option the subscriber picks, such as their size. An item has one option at most, and can have none.
+- **`frequencies`** are how often a box ships. Each has its own `id`, which stays the same when the merchant edits or publishes the plan again.
+- **`price`** is a "from" price: the lowest among the sizes the options can select, from the store's default price sheet. Show it as "from $25.00". The subscriber's own size can cost more.
+- **`shipping`** is the shipping to the destination you passed, at `price`. It's `0` when no shipping plan holds the plan, and `null` on every frequency option when you pass no destination. A frequency option that no shipping method reaches is left out.
+- **`next_cursor`** gets the next page: pass it as `cursor`. It's `null` on the last page. See [Paging](/api-reference/conventions#paging).
+
+Every amount is in cents, in the store's currency.
+
+## 5. Start the subscription
+
+Send the subscriber's choices, the customer and card from Shopify, and an `Idempotency-Key`:
+
+```bash
+curl -X POST https://api.doughdog.co/v1/subscriptions \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1d2c3b-4a5e-4f60-8a71-b2c3d4e5f607" \
+  -d '{
+    "actor": { "initiator": "customer", "note": "Signup 8841" },
+    "external_customer_id": "gid://shopify/Customer/1234567890",
+    "payment_method_id": "gid://shopify/CustomerPaymentMethod/abc123",
+    "plan_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "product_type_id": "33333333-3333-4333-8333-333333333333",
+    "frequency_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "options": [{ "name": "Size", "value": "M" }],
+    "shipping_address": {
+      "first_name": "Sam",
+      "last_name": "Example",
+      "address1": "1 Main St",
+      "address2": null,
+      "city": "Albany",
+      "province_code": "NY",
+      "country_code": "US",
+      "zip": "12207",
+      "phone": null
+    },
+    "first_box_date": "2027-03-20"
+  }'
+```
+
+- **`external_customer_id`** and **`payment_method_id`** are the full GIDs Shopify returned in steps 1 and 2. A bare number gets `400 invalid-request`.
+- **`plan_id`**, **`frequency_id`** and one of **`product_id`** and **`product_type_id`** are the ids from step 4: the plan's `id`, the frequency option's `id`, and the item's `product.id` or `product_type.id`. Send exactly one of `product_id` and `product_type_id`, matching the item.
+- **`options`** holds one entry when the item lists options: the option's `name` and the value the subscriber picked. Leave it out when the item lists none.
+- **`shipping_address`** needs `first_name`, `last_name`, `address1`, `city`, `country_code` and `zip`. `country_code` is ISO 3166-1 alpha-2. Send the same country and province you passed to `list_plans`, so the shipping matches what you showed.
+- **`first_box_date`** is the first box's ship date, and the day Dough Dog charges for it, as `YYYY-MM-DD` in the store's time zone. It can fall from today plus the store's lead time for building a box to today plus one delivery interval of the frequency. A date outside that window is refused with the window in `details`: see [Handle a refusal](#handle-a-refusal).
+- **`actor.note`** (up to 500 characters) is kept with the start, for the merchant. Put your signup's reference in it.
+- **`Idempotency-Key`** is a new random value, such as a UUID, for each signup. Make it once, when the subscriber submits, and store it with the signup, so a double-click or a reload sends the same key. See [Retry safely](#retry-safely).
+
+There is no price in the body. Dough Dog prices the subscription itself.
+
+The answer is `200`, with the subscription, its price and its shipping:
+
+```json
+{
+  "subscription": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "status": "active",
+    "created_at": "2027-03-02T15:04:05.000Z",
+    "frequency": { "count": 1, "interval": "month" },
+    "billing_frequency": { "count": 1, "interval": "month" },
+    "group_id": null,
+    "is_gift": false,
+    "is_prepaid": false,
+    "next_box": { "ship_date": "2027-03-20", "status": "projected" },
+    "options": [{ "name": "Size", "value": "M" }],
+    "paused_until": null,
+    "product": null,
+    "product_type": {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "name": "Monthly box"
+    },
+    "shopify_contract_id": "9876543210",
+    "theme": null,
+    "customer": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "email": "customer@example.com",
+      "name": "Sam Example",
+      "shopify_customer_id": "1234567890"
+    }
+  },
+  "price": { "amount_cents": 2800, "currency_code": "USD" },
+  "shipping": { "amount_cents": 500, "currency_code": "USD" }
+}
+```
+
+`subscription` is shortened here: it also holds `actions`, as [`get_subscription`](/api-reference/find/get-subscription) answers it.
+
+- **`price`** and **`shipping`** are what Dough Dog charges for each box. Show the subscriber these numbers on your confirmation page, not the ones from step 4. They can differ: `price` is the size the subscriber picked, not the "from" price, and a returning customer can have a price sheet of their own. `shipping` is quoted at that price.
+- **`next_box`** is the first box, on `first_box_date`. It's `projected`: Dough Dog creates the order before it ships, as for any subscription, and charges for it on that date.
+- **`customer.id`** is the customer's id in Dough Dog. A customer Dough Dog didn't have yet is brought in from Shopify once every check has passed.
+
+Keep the subscription's `id` with the signup.
+
+### A card still importing
+
+If Shopify is still importing the card, the start is refused:
+
+```json
+{
+  "error": {
+    "code": "payment-method-importing",
+    "message": "The action is not allowed: payment-method-importing.",
+    "details": { "retry_with_new_key": true },
+    "request_id": "3f0c9a52-6d1e-4b7a-9c2f-8e5d4a1b7c60"
+  }
+}
+```
+
+Nothing was started. Read the card again as in [step 3](#3-read-the-card-until-its-ready) until it's ready, then send the same body with a **new** `Idempotency-Key`. The old key would replay this refusal. There is no `retry_after_seconds`: the wait depends on Shopify.
+
+## 6. Read the subscription back
+
+Read the subscription with the `id` from step 5:
+
+```bash
+curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111 \
+  -H "Authorization: Bearer $DOUGHDOG_API_KEY"
+```
+
+The answer has the same fields as `subscription` in step 5's answer. Read it whenever your signup needs the subscription's state again, for example when the subscriber comes back to your confirmation page.
+
+From then on, the subscriber manages the subscription in the store's customer portal, like any other subscription. They sign in with the email on their Shopify customer. Your signup doesn't need to do anything more.
+
+## Handle a refusal
+
+A refused start writes nothing: no subscription, no customer in Dough Dog and no saved address. The one exception is `shopify-refused`, below. Branch on `error.code` and `error.details`, never on `error.message`.
+
+The rules of a start, in the order Dough Dog checks them:
+
+| Status | `code` | `details` | What your signup does |
+| --- | --- | --- | --- |
+| `409` | `plan-not-offered` | `plan_id`, `frequency_id` | The plan, its item or the frequency option isn't offered now, or the store has no plan with this id. List the plans again and let the subscriber pick again. |
+| `400` | `invalid-option-name` | `valid_names` | `options` names an option the item doesn't list, or is empty on an item that lists one. |
+| `400` | `invalid-option-value` | `valid_values` | The value isn't one the item offers. Let the subscriber pick again. |
+| `400` | `multiple-options-unsupported` | — | `options` holds more than one entry. Send one. |
+| `409` | `before-today` | `earliest_date`, `latest_date` | `first_box_date` is before the store's today. Let the subscriber pick a date in the window. |
+| `409` | `before-earliest-date` | `earliest_date`, `latest_date` | `first_box_date` is inside the store's lead time for building a box. Let the subscriber pick a date in the window. |
+| `409` | `past-latest-date` | `earliest_date`, `latest_date` | `first_box_date` is more than one delivery interval ahead. Let the subscriber pick a date in the window. |
+| `404` | `not-found` | `field`: `external_customer_id` | Shopify has no customer with this id in this store. Check the GID from step 1. |
+| `409` | `customer-email-missing` | — | The customer has no email, so they couldn't sign in to the portal. Add one in Shopify. |
+| `409` | `payment-method-not-found` | — | The customer has no payment method with this id. A card of another customer gets this too. |
+| `409` | `payment-method-revoked` | `revoked_reason` | Shopify revoked the card. Ask for another card. |
+| `409` | `payment-method-importing` | `retry_with_new_key` | Shopify is still importing the card. See [A card still importing](#a-card-still-importing). |
+| `409` | `payment-method-expired` | — | The card has expired. Ask for another card. |
+| `409` | `payment-method-inactive` | — | The payment method is no longer active, such as a Shop Pay agreement the customer ended. Ask for another card. |
+| `409` | `plan-price-unavailable` | — | The customer's price sheet has no price for this item and frequency. Leave it to the merchant. |
+| `409` | `no-shipping-to-address` | `country_code`, `province_code` | No shipping method of the plan reaches the address. Ask for another address, or list the plans with this destination. |
+| `409` | `shopify-refused` | `shopify_errors` | Shopify refused to create the subscription contract. No subscription was started, but the customer brought in from Shopify and the shipping address stay saved in Dough Dog. A retry gets the same answer, so fix what `shopify_errors` names first, or leave it to a person. |
+
+The request itself:
+
+| Status | `code` | `details` | What your signup does |
+| --- | --- | --- | --- |
+| `400` | `invalid-request` | `issues` | The body is malformed, for example a bare number for a Shopify id, both `product_id` and `product_type_id`, or `actor.on_behalf_of_customer_id`, which the start refuses. Fix each field `issues` names. |
+| `400` | `missing-idempotency-key` | — | Add the `Idempotency-Key` header. |
+| `403` | `initiator-not-allowed` | `allowed_initiators` | Your key may not act as this initiator, or you sent `agent`. Send one of `allowed_initiators`. |
+| `403` | `insufficient-scope` | `required_scope` | Your key lacks `subscriptions:create`. Ask Dough Dog for a key that holds it. |
+| `409` | `idempotency-key-reused` | `original_request_id` | This key already went with a different request. A key that started a subscription keeps it for good, not for 24 hours. Send a new key. |
+| `409` | `request-in-progress` | `retry_after_seconds` | A request with this key is still running. Wait `Retry-After` seconds, then retry the same request with the same key. |
+
+A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404` or a `409`, is stored with its key: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Treat a code that isn't in these tables by its status: an unknown `409` is still a refusal.
+
+`list_plans` refuses less: `400 invalid-request` for a `ship_to_province` without a `ship_to_country`, and `400 invalid-cursor` for a cursor it can't read.
+
+A key that the gateway refuses gets a `401` or `403` with a `{"message": "..."}` body and no `error.code`. Nothing ran: once the key works, retry with the same `Idempotency-Key`. See [Refused at the gateway](/api-reference/conventions#refused-at-the-gateway).
+
+## Retry safely
+
+One signup, one key. The same `Idempotency-Key` always answers with the subscription its first attempt started, even after 24 hours, and even when that attempt's answer was lost. So retry with the **same** key and the same body when you don't know whether a start finished: after a `5xx`, a timeout or a dropped connection.
+
+- **The first request started the subscription.** You get `200` with that subscription. No second subscription is started.
+- **The first request is still running.** You get `409 request-in-progress`. Retry after `Retry-After` seconds.
+- **`503 outcome-unknown`.** The subscription may have been started, and Dough Dog couldn't confirm it. Retry with the same key: the retry finishes the same subscription and starts no second contract.
+- **`503 service-unavailable`.** Nothing was written. Retry with the same key after `Retry-After` seconds.
+- **`429`.** The gateway refused the request before anything ran. Back off, starting at 1 second and doubling up to 30 seconds, with jitter. See [Rate limits](/api-reference/conventions#rate-limits).
+
+Switch to a new key only after a refusal, never after a `5xx` or no answer: a new key for a start that landed could start a second subscription.
+
+## Next steps
+
+- [Conventions](/api-reference/conventions): headers, errors, retries and the gateway's responses
+- [`list_plans`](/api-reference/start/list-plans)
+- [`start_subscription`](/api-reference/start/start-subscription)
+- [`get_subscription`](/api-reference/find/get-subscription)
