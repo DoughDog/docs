@@ -39,7 +39,7 @@ curl "https://api.doughdog.co/v1/customers?email=customer@example.com" \
       "id": "22222222-2222-4222-8222-222222222222",
       "email": "customer@example.com",
       "name": "Sam Example",
-      "shopify_customer_id": "1234567890",
+      "external_customer_id": "gid://shopify/Customer/1234567890",
       "subscriptions": [
         {
           "id": "11111111-1111-4111-8111-111111111111",
@@ -51,7 +51,7 @@ curl "https://api.doughdog.co/v1/customers?email=customer@example.com" \
             "name": "Monthly box"
           },
           "options": [{ "name": "Size", "value": "Small" }],
-          "next_box": { "ship_date": "2027-01-12", "state": "open" }
+          "next_box": { "ship_date": "2027-01-12", "status": "open" }
         }
       ]
     }
@@ -61,7 +61,7 @@ curl "https://api.doughdog.co/v1/customers?email=customer@example.com" \
 
 The subscription is shortened here: [`find_customer`](/api-reference/find/find-customer) lists every field.
 
-- **`customers`** can hold more than one customer, since an email isn't unique. It's empty when nobody matches. When it doesn't hold exactly one, let the agent pick the customer, or search by `shopify_customer_id` instead.
+- **`customers`** can hold more than one customer, since an email isn't unique. It's empty when nobody matches. When it doesn't hold exactly one, let the agent pick the customer, or search by `external_customer_id` instead.
 - **`subscriptions`** lists every subscription in every status, newest first. When the customer has more than one, let the agent pick the one the ticket is about.
 - **`next_box`** gives a first look: a `projected` box isn't an order yet, so it can't be skipped or swapped. Step 2 says why.
 
@@ -80,7 +80,7 @@ curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-1111111111
   "order_id": "44444444-4444-4444-8444-444444444444",
   "exists_as_order": true,
   "ship_date": "2027-01-12",
-  "state": "open",
+  "status": "open",
   "picked": true,
   "group_id": null,
   "subscription_count": 1,
@@ -88,10 +88,14 @@ curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-1111111111
   "charge_scheduled_at": null,
   "items": [
     {
-      "item_id": "55555555-5555-4555-8555-555555555555",
+      "id": "55555555-5555-4555-8555-555555555555",
       "type": "assigned",
       "quantity": 1,
-      "product": { "id": "66666666-6666-4666-8666-666666666666", "title": "Monthly box - Blue" },
+      "product": {
+        "id": "66666666-6666-4666-8666-666666666666",
+        "external_product_id": "gid://shopify/Product/3333333333",
+        "title": "Monthly box - Blue"
+      },
       "variant": {
         "id": "gid://shopify/ProductVariant/1111111111",
         "title": "Small",
@@ -103,7 +107,7 @@ curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-1111111111
   ],
   "actions": {
     "skip": { "allowed": true },
-    "swap": {
+    "swap_item": {
       "allowed": true,
       "details": { "window_closes_at": "2027-01-07T17:00:00.000Z" }
     }
@@ -116,13 +120,13 @@ curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-1111111111
 The macro offers an action only when the read allows it:
 
 - **`actions.skip.allowed`** decides whether to offer **Skip**.
-- **`actions.swap.allowed`** decides whether to offer **Swap**. `details.window_closes_at` says until when.
+- **`actions.swap_item.allowed`** decides whether to offer **Swap**. `details.window_closes_at` says until when.
 - **`items[].swappable`** says which items a swap takes. Offer **Swap** on those items only.
 - **`actions.<action>.reason`** comes with an action that isn't allowed. It's the code the write would answer, with `agent` as your key's default initiator, so show the agent why. [Handle a refusal](#handle-a-refusal) says what each code means.
 
 Three fields, and an offer's item, change what the agent should know before a skip:
 
-- **`state`** `projected` means the box isn't an order yet, and isn't a promised shipment. Skip and swap read `no-open-order`, with the date the box is planned for in `details.projected_ship_date`, unless the subscription is cancelled (below), or is a gift you haven't named a customer for.
+- **`status`** `projected` means the box isn't an order yet, and isn't a promised shipment. Skip and swap read `no-open-order`, with the date the box is planned for in `details.projected_ship_date`, unless the subscription is cancelled (below), or is a gift you haven't named a customer for.
 - **`subscription_count`** is how many subscriptions have items in the box. A skip cancels the box whole, so when it's more than 1, tell the agent that the skip also cancels the other subscriptions' items. `group_id` isn't `null` when the subscriptions are a group.
 - **`is_gift`** `true` means you must say whom you act for. See [Gifts](#gifts).
 - **An item from an offer** the customer accepted changes what a skip does. See [Offer items and skips](#offer-items-and-skips).
@@ -135,7 +139,7 @@ Outside a group, a cancelled subscription usually reads a `projected` box with e
 {
   "actions": {
     "skip": { "allowed": false, "reason": "not-active", "details": { "status": "cancelled" } },
-    "swap": { "allowed": false, "reason": "not-active", "details": { "status": "cancelled" } }
+    "swap_item": { "allowed": false, "reason": "not-active", "details": { "status": "cancelled" } }
   }
 }
 ```
@@ -187,7 +191,7 @@ The skip cancels the box, and any subscription an offer on it started, unless th
     "order_id": null,
     "exists_as_order": false,
     "ship_date": "2027-02-12",
-    "state": "projected",
+    "status": "projected",
     "picked": false,
     "group_id": null,
     "subscription_count": 1,
@@ -200,7 +204,7 @@ The skip cancels the box, and any subscription an offer on it started, unless th
         "reason": "no-open-order",
         "details": { "projected_ship_date": "2027-02-12" }
       },
-      "swap": {
+      "swap_item": {
         "allowed": false,
         "reason": "no-open-order",
         "details": { "projected_ship_date": "2027-02-12" }
@@ -216,7 +220,7 @@ The skip cancels the box, and any subscription an offer on it started, unless th
 
 ### List the alternatives
 
-Ask for the alternatives of one item of the box: its `item_id` from step 2.
+Ask for the alternatives of one item of the box: its `id` in `items` from step 2.
 
 ```bash
 curl "https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111111/next-box/items/55555555-5555-4555-8555-555555555555/alternatives?limit=3" \
@@ -226,9 +230,11 @@ curl "https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111
 ```json
 {
   "item_id": "55555555-5555-4555-8555-555555555555",
-  "swap": {
-    "allowed": true,
-    "details": { "window_closes_at": "2027-01-07T17:00:00.000Z" }
+  "actions": {
+    "swap_item": {
+      "allowed": true,
+      "details": { "window_closes_at": "2027-01-07T17:00:00.000Z" }
+    }
   },
   "alternatives": [
     {
@@ -238,7 +244,11 @@ curl "https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111
         "sku": "MB-GREEN-S",
         "option_values": [{ "name": "Size", "value": "Small" }]
       },
-      "product": { "id": "77777777-7777-4777-8777-777777777777", "title": "Monthly box - Green" },
+      "product": {
+        "id": "77777777-7777-4777-8777-777777777777",
+        "external_product_id": "gid://shopify/Product/4444444444",
+        "title": "Monthly box - Green"
+      },
       "same_product": false,
       "in_stock": true,
       "price": { "amount_cents": 2500, "currency_code": "USD" }
@@ -250,7 +260,8 @@ curl "https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-111111111
 
 The list is shortened to one alternative here.
 
-- **`swap`** is the box's swap action, as in step 2. The list is answered `200` even when the swap would be refused, for example with `swap-window-closed`, so check `swap.allowed` before you offer a choice. A box that isn't an order yet, a gift without `on_behalf_of_customer_id` and an item a swap never takes refuse the list itself with a `409`: see [Handle a refusal](#handle-a-refusal).
+- **`item_id`** is the `id` of the item you asked about.
+- **`actions.swap_item`** is the box's swap action, as in step 2. The list is answered `200` even when the swap would be refused, for example with `swap-window-closed`, so check `actions.swap_item.allowed` before you offer a choice. A box that isn't an order yet, a gift without `on_behalf_of_customer_id` and an item a swap never takes refuse the list itself with a `409`: see [Handle a refusal](#handle-a-refusal).
 - **`alternatives`** are what the customer would be offered in the portal. Show the agent `product.title`, `variant.title` and `price`, and offer only the ones whose `in_stock` is `true`. `price` is `null` when you act for a gift's recipient.
 - **`next_cursor`** gets the next page: pass it as `cursor`. It's `null` on the last page. See [Paging](/api-reference/conventions#paging).
 
@@ -282,13 +293,17 @@ The answer is `200`, with the box after the swap:
   "next_box": {
     "order_id": "44444444-4444-4444-8444-444444444444",
     "ship_date": "2027-01-12",
-    "state": "open",
+    "status": "open",
     "items": [
       {
-        "item_id": "88888888-8888-4888-8888-888888888888",
+        "id": "88888888-8888-4888-8888-888888888888",
         "type": "swapped",
         "quantity": 1,
-        "product": { "id": "77777777-7777-4777-8777-777777777777", "title": "Monthly box - Green" },
+        "product": {
+          "id": "77777777-7777-4777-8777-777777777777",
+          "external_product_id": "gid://shopify/Product/4444444444",
+          "title": "Monthly box - Green"
+        },
         "variant": {
           "id": "gid://shopify/ProductVariant/2222222222",
           "title": "Small",
@@ -300,7 +315,7 @@ The answer is `200`, with the box after the swap:
     ],
     "actions": {
       "skip": { "allowed": true },
-      "swap": {
+      "swap_item": {
         "allowed": true,
         "details": { "window_closes_at": "2027-01-07T17:00:00.000Z" }
       }
@@ -311,7 +326,7 @@ The answer is `200`, with the box after the swap:
 
 `next_box` is shortened here. It has the same fields as in step 2.
 
-The swapped item has a **new `item_id`**. The old id is gone: a second swap sent with it gets `404 item-not-found`. Take the item ids from this answer, or read the box again, before the agent swaps again.
+The swapped item has a **new `id`**. The old id is gone: a second swap sent with it gets `404 item-not-found`. Take the item ids from this answer, or read the box again, before the agent swaps again.
 
 The swap changes this box only. To keep the new variant's option, such as a new size, for later boxes too, add `"apply_to_subscription": true`. The option is then checked as [`update_subscription_options`](/api-reference/options/update-subscription-options) checks it, and when that check refuses, nothing is swapped.
 
@@ -349,7 +364,7 @@ The rules of a skip and a swap:
 | `409` | `pending-cancel` | `subscription_ids` | Skip only. A subscription on the box waits to cancel once this box is paid: the customer chose the cancel flow's last box. It can be another subscription on a shared box, not the one you named. Don't offer **Skip**. If the customer changed their mind, [`reactivate_subscription`](/api-reference/save-or-cancel/reactivate-subscription) on each subscription in `subscription_ids` withdraws its pending cancel. It can't for a member of a group: leave that to a person. |
 | `409` | `not-active` | `status` | The subscription isn't active: `status` says what it is, for example `cancelled`. |
 | `409` | `payment-in-flight` | `state`, and `locked_at` on a locked box | A charge is in progress on the box. It can't be changed now. |
-| `409` | `order-not-open` | `state` | The box is processing, shipped or cancelled. Read the box again: the next box may be another one. |
+| `409` | `order-not-open` | `status` | The box is processing, shipped or cancelled. Read the box again: the next box may be another one. |
 | `409` | `gift-role-required` | — | A gift, and you didn't name whom you act for. Send `on_behalf_of_customer_id`. See [Gifts](#gifts). |
 | `409` | `gift-not-permitted` | `gift_state`, and `role` when you act for someone | The gift's state, or the role of the customer you act for, doesn't allow this change. |
 | `409` | `swap-window-closed` | `window_closes_at` | Swap only. The box ships too soon to swap, or has no ship date: then `window_closes_at` is absent. |
@@ -380,7 +395,7 @@ A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are an
 
 The reads refuse less:
 
-- **`find_customer`** answers `400` when the lookup is malformed: `lookup-param-required` with neither `email` nor `shopify_customer_id`, `lookup-ambiguous` with both, and `invalid-request` for an empty email or a malformed Shopify id.
+- **`find_customer`** answers `400` when the lookup is malformed: `lookup-param-required` with neither `email` nor `external_customer_id`, `lookup-ambiguous` with both, and `invalid-request` for an empty email or an `external_customer_id` that is neither a GID nor a number.
 - **`get_next_box`** answers `404 not-found` as the writes do.
 - **`list_swap_alternatives`** answers `no-open-order`, `gift-role-required` and `item-not-swappable` as the swap does, `404 not-found` as `get_next_box` does, `404 item-not-found` for an item the box doesn't have, and `400 invalid-cursor` for a cursor it can't read.
 
