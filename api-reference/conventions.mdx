@@ -24,14 +24,15 @@ curl https://api.doughdog.co/v1/me \
 
 The key decides the store. Nothing in a request can select another store.
 
-The API has two scopes:
+The API has three scopes:
 
 | Scope | Grants |
 | --- | --- |
 | `subscriptions:read` | Every `GET`, including [`whoami`](/api-reference/me/whoami) |
-| `subscriptions:write` | Everything `subscriptions:read` grants, plus every `POST` and `PATCH` |
+| `subscriptions:write` | Everything `subscriptions:read` grants, plus every `POST` and `PATCH` except [`start_subscription`](/api-reference/start/start-subscription) |
+| `subscriptions:create` | [`start_subscription`](/api-reference/start/start-subscription) only |
 
-The method decides the scope. The bulk previews are `POST`s, so they need `subscriptions:write` even though they change no subscription. A key without the operation's scope gets `403 insufficient-scope`, with the scope it needs in `details.required_scope`.
+The method decides the scope, except for `start_subscription`. The bulk previews are `POST`s, so they need `subscriptions:write` even though they change no subscription. `subscriptions:create` grants nothing else, and no other scope grants it: a key that starts subscriptions and lists plans holds `subscriptions:read` beside it. A key without the operation's scope gets `403 insufficient-scope`, with the scope it needs in `details.required_scope`.
 
 New to the API? Start with [Make your first calls](/api-reference/overview#make-your-first-calls).
 
