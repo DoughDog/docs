@@ -186,6 +186,8 @@ The answer is `200`, with the subscription, its price and its shipping:
   "subscription": {
     "id": "11111111-1111-4111-8111-111111111111",
     "status": "active",
+    "customer_id": "22222222-2222-4222-8222-222222222222",
+    "plan_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     "created_at": "2027-03-02T15:04:05.000Z",
     "frequency": { "count": 1, "interval": "month" },
     "billing_frequency": { "count": 1, "interval": "month" },
@@ -200,14 +202,8 @@ The answer is `200`, with the subscription, its price and its shipping:
       "id": "33333333-3333-4333-8333-333333333333",
       "name": "Monthly box"
     },
-    "shopify_contract_id": "9876543210",
-    "theme": null,
-    "customer": {
-      "id": "22222222-2222-4222-8222-222222222222",
-      "email": "customer@example.com",
-      "name": "Sam Example",
-      "shopify_customer_id": "1234567890"
-    }
+    "external_subscription_id": "gid://shopify/SubscriptionContract/9876543210",
+    "theme": null
   },
   "price": { "amount_cents": 2800, "currency_code": "USD" },
   "shipping": { "amount_cents": 500, "currency_code": "USD" }
@@ -218,7 +214,7 @@ The answer is `200`, with the subscription, its price and its shipping:
 
 - **`price`** and **`shipping`** are what Dough Dog charges for each box. Show the subscriber these numbers on your confirmation page, not the ones from step 4. They can differ: `price` is the size the subscriber picked, not the "from" price, and a returning customer can have a price sheet of their own. `shipping` is quoted at that price.
 - **`next_box`** is the first box, on `first_box_date`. It's `projected`: Dough Dog creates the order before it ships, as for any subscription, and charges for it on that date.
-- **`customer.id`** is the customer's id in Dough Dog. A customer Dough Dog didn't have yet is brought in from Shopify once every check has passed.
+- **`customer_id`** is the customer's id in Dough Dog, the one [`find_customer`](/api-reference/find/find-customer) answers. A customer Dough Dog didn't have yet is brought in from Shopify once every check has passed.
 
 Keep the subscription's `id` with the signup.
 
@@ -248,7 +244,7 @@ curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-1111111111
   -H "Authorization: Bearer $DOUGHDOG_API_KEY"
 ```
 
-The answer has the same fields as `subscription` in step 5's answer. Read it whenever your signup needs the subscription's state again, for example when the subscriber comes back to your confirmation page.
+The answer has the same fields as `subscription` in step 5's answer. Add `expand=customer` to embed the customer. Read it whenever your signup needs the subscription's state again, for example when the subscriber comes back to your confirmation page.
 
 From then on, the subscriber manages the subscription in the store's customer portal, like any other subscription. They sign in with the email on their Shopify customer. Your signup doesn't need to do anything more.
 
@@ -275,8 +271,8 @@ The rules of a start, in the order Dough Dog checks them:
 | `409` | `payment-method-expired` | — | The card has expired. Ask for another card. |
 | `409` | `payment-method-inactive` | — | The payment method is no longer active, such as a Shop Pay agreement the customer ended. Ask for another card. |
 | `409` | `plan-price-unavailable` | — | The customer's price sheet has no price for this item and frequency. Leave it to the merchant. |
-| `409` | `no-shipping-to-address` | `country_code`, `province_code` | No shipping method of the plan reaches the address. Ask for another address, or list the plans with this destination. |
-| `409` | `shopify-refused` | `shopify_errors` | Shopify refused to create the subscription contract. No subscription was started, but the customer brought in from Shopify and the shipping address stay saved in Dough Dog. A retry gets the same answer, so fix what `shopify_errors` names first, or leave it to a person. |
+| `409` | `no-shipping-to-address` | `country_code`, `province_code`, `reason` | No shipping method of the plan can deliver this start. `reason` says why: `no-method-reaches-destination` when no method reaches the address, `price-outside-method-conditions` when the address's methods exist but none of their subtotal conditions takes the price. Both are the merchant's shipping plan to change. |
+| `409` | `shopify-refused` | `platform_errors` | Shopify refused to create the subscription contract. No subscription was started, but the customer brought in from Shopify and the shipping address stay saved in Dough Dog. A retry gets the same answer, so fix what `platform_errors` names first, or leave it to a person. |
 
 The request itself:
 
@@ -286,7 +282,7 @@ The request itself:
 | `400` | `missing-idempotency-key` | — | Add the `Idempotency-Key` header. |
 | `403` | `initiator-not-allowed` | `allowed_initiators` | Your key may not act as this initiator, or you sent `agent`. Send one of `allowed_initiators`. |
 | `403` | `insufficient-scope` | `required_scope` | Your key lacks `subscriptions:create`. Ask Dough Dog for a key that holds it. |
-| `409` | `idempotency-key-reused` | `original_request_id` | This key already went with a different request. A key that started a subscription keeps it for good, not for 24 hours. Send a new key. |
+| `409` | `idempotency-key-reused` | `original_request_id` | This key already went with a different request, whose id is `original_request_id`. A key that started a subscription keeps it for good, not for 24 hours. Send a new key. |
 | `409` | `request-in-progress` | `retry_after_seconds` | A request with this key is still running. Wait `Retry-After` seconds, then retry the same request with the same key. |
 
 A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404` or a `409`, is stored with its key: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Treat a code that isn't in these tables by its status: an unknown `409` is still a refusal.
