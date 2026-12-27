@@ -129,10 +129,10 @@ Build your signup page from this list:
 
 - **`plans`** holds only what can be started now. A plan, an item or a frequency option that `start_subscription` would refuse as `plan-not-offered` isn't listed.
 - **`items`** are what a subscriber can be sent. On a `fixed` plan, each item is one `product`. On a `dynamic` plan, each item is a `product_type`, and Dough Dog picks the products for each box. Exactly one of the two is set.
-- **`options`** is the option the subscriber picks, such as their size. An item has one option at most, and can have none.
+- **`options`** is the option the subscriber picks, such as their size. An item has one option at most, and can have none. On a `fixed` plan, it's the option the product's variants fill: a product sold only in Shopify's default variant lists `Title` with the value `Default Title`, which you send back in step 5.
 - **`frequencies`** are how often a box ships. Each has its own `id`, which stays the same when the merchant edits or publishes the plan again.
 - **`price`** is a "from" price: the lowest among the sizes the options can select, from the store's default price sheet. Show it as "from $25.00". The subscriber's own size can cost more.
-- **`shipping`** is the shipping to the destination you passed, at `price`. It's `0` when no shipping plan holds the plan, and `null` on every frequency option when you pass no destination. A frequency option that no shipping method reaches is left out.
+- **`shipping`** is the shipping to the destination you passed, at `price`. It's `0` when no shipping plan holds the plan, and `null` on every frequency option when you pass no destination. A frequency option is left out when no shipping method reaches the destination, or when every method that does refuses its price.
 - **`next_cursor`** gets the next page: pass it as `cursor`. It's `null` on the last page. See [Paging](/api-reference/conventions#paging).
 
 Every amount is in cents, in the store's currency.
@@ -171,7 +171,7 @@ curl -X POST https://api.doughdog.co/v1/subscriptions \
 
 - **`external_customer_id`** and **`payment_method_id`** are the full GIDs Shopify returned in steps 1 and 2. A bare number gets `400 invalid-request`.
 - **`plan_id`**, **`frequency_id`** and one of **`product_id`** and **`product_type_id`** are the ids from step 4: the plan's `id`, the frequency option's `id`, and the item's `product.id` or `product_type.id`. Send exactly one of `product_id` and `product_type_id`, matching the item.
-- **`options`** holds one entry when the item lists options: the option's `name` and the value the subscriber picked. Leave it out when the item lists none.
+- **`options`** holds one entry when the item lists options: the option's `name` and the value the subscriber picked, `Title` and `Default Title` included. Leave it out when the item lists none.
 - **`shipping_address`** needs `first_name`, `last_name`, `address1`, `city`, `country_code` and `zip`. `country_code` is ISO 3166-1 alpha-2. Send the same country and province you passed to `list_plans`, so the shipping matches what you showed.
 - **`first_box_date`** is the first box's ship date, and the day Dough Dog charges for it, as `YYYY-MM-DD` in the store's time zone. It can fall from today plus the store's lead time for building a box to today plus one delivery interval of the frequency. A date outside that window is refused with the window in `details`: see [Handle a refusal](#handle-a-refusal).
 - **`actor.note`** (up to 500 characters) is kept with the start, for the merchant. Put your signup's reference in it.
