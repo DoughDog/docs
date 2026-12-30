@@ -87,7 +87,7 @@ Dough Dog also waits a few seconds for a card that is still importing. A card th
 
 ## 4. List the plans
 
-List what the subscriber can sign up for. Pass their address's country and province, so each frequency option carries its shipping there. `ship_to_country` takes two upper-case letters, such as `US`:
+List what the subscriber can sign up for. Pass their address's country and province, so each frequency option carries its shipping there. `ship_to_country` takes two upper-case letters, such as `US`. `ship_to_province` is required when the country is `US` or `CA`, since a shipping zone can cover only some of their states. Other countries take it optionally:
 
 ```bash
 curl "https://api.doughdog.co/v1/plans?ship_to_country=US&ship_to_province=NY" \
@@ -172,7 +172,7 @@ curl -X POST https://api.doughdog.co/v1/subscriptions \
 - **`external_customer_id`** and **`payment_method_id`** are the full GIDs Shopify returned in steps 1 and 2. A bare number gets `400 invalid-request`.
 - **`plan_id`**, **`frequency_id`** and one of **`product_id`** and **`product_type_id`** are the ids from step 4: the plan's `id`, the frequency option's `id`, and the item's `product.id` or `product_type.id`. Send exactly one of `product_id` and `product_type_id`, matching the item.
 - **`options`** holds one entry when the item lists options: the option's `name` and the value the subscriber picked, `Title` and `Default Title` included. Leave it out when the item lists none.
-- **`shipping_address`** needs `first_name`, `last_name`, `address1`, `city`, `country_code` and `zip`. `country_code` is ISO 3166-1 alpha-2 in upper case: `US`, not `us`. Anything but two upper-case letters gets `400 invalid-request`. Send the same country and province you passed to `list_plans`, so the shipping matches what you showed.
+- **`shipping_address`** needs `first_name`, `last_name`, `address1`, `city`, `country_code` and `zip`. `country_code` is ISO 3166-1 alpha-2 in upper case: `US`, not `us`. Anything but two upper-case letters gets `400 invalid-request`. `province_code` is required when `country_code` is `US` or `CA`: without it the start gets `400 invalid-request`, before anything is read. Send the same country and province you passed to `list_plans`, so the shipping matches what you showed.
 - **`first_box_date`** is the first box's ship date, and the day Dough Dog charges for it, as `YYYY-MM-DD` in the store's time zone. It can fall from today plus the store's lead time for building a box to today plus one delivery interval of the frequency. A date outside that window is refused with the window in `details`: see [Handle a refusal](#handle-a-refusal).
 - **`actor.note`** (up to 500 characters) is kept with the start, for the merchant. Put your signup's reference in it.
 - **`Idempotency-Key`** is a new random value, such as a UUID, for each signup. Make it once, when the subscriber submits, and store it with the signup, so a double-click or a reload sends the same key. See [Retry safely](#retry-safely).
@@ -212,7 +212,7 @@ The answer is `200`, with the subscription, its price and its shipping:
 
 `subscription` is shortened here: it also holds `actions`, as [`get_subscription`](/api-reference/find/get-subscription) answers it.
 
-- **`price`** and **`shipping`** are what Dough Dog charges for each box. Show the subscriber these numbers on your confirmation page, not the ones from step 4. They can differ: `price` is the size the subscriber picked, not the "from" price, and a returning customer can have a price sheet of their own. `shipping` is quoted at that price.
+- **`price`** and **`shipping`** are the contract's price and shipping for each box. Show the subscriber these numbers on your confirmation page, not the ones from step 4. They can differ: `price` is the dearest variant the subscriber's size selects, not the "from" price, and a returning customer can have a price sheet of their own. On a fixed-price plan, `price` is exactly what each box is charged. On a percentage plan, it's the most the first box can cost at today's product prices. `shipping` is quoted at that price.
 - **`next_box`** is the first box, on `first_box_date`. It's `projected`: Dough Dog creates the order before it ships, as for any subscription, and charges for it on that date.
 - **`customer_id`** is the customer's id in Dough Dog, the one [`find_customer`](/api-reference/find/find-customer) answers. A customer Dough Dog didn't have yet is brought in from Shopify once every check has passed.
 
@@ -257,8 +257,9 @@ The rules of a start, in the order Dough Dog checks them:
 | Status | `code` | `details` | What your signup does |
 | --- | --- | --- | --- |
 | `409` | `plan-not-offered` | `plan_id`, `frequency_id` | The plan, its item or the frequency option isn't offered now, or the store has no plan with this id. List the plans again and let the subscriber pick again. |
-| `400` | `invalid-option-name` | `valid_names` | `options` names an option the item doesn't list, or is empty on an item that lists one. |
-| `400` | `invalid-option-value` | `valid_values` | The value isn't one the item offers. Let the subscriber pick again. |
+| `400` | `option-required` | `valid_names` | `options` is empty on an item that lists one. Send the subscriber's pick. |
+| `400` | `invalid-option-name` | `valid_names` | `options` names an option the item doesn't list. |
+| `400` | `invalid-option-value` | `valid_values` | The value isn't one `list_plans` shows for the option, such as a size the merchant excluded. Let the subscriber pick again. |
 | `400` | `multiple-options-unsupported` | — | `options` holds more than one entry. Send one. |
 | `409` | `before-today` | `earliest_date`, `latest_date` | `first_box_date` is before the store's today. Let the subscriber pick a date in the window. |
 | `409` | `before-earliest-date` | `earliest_date`, `latest_date` | `first_box_date` is inside the store's lead time for building a box. Let the subscriber pick a date in the window. |
@@ -271,14 +272,14 @@ The rules of a start, in the order Dough Dog checks them:
 | `409` | `payment-method-expired` | — | The card has expired. Ask for another card. |
 | `409` | `payment-method-inactive` | — | The payment method is no longer active, such as a Shop Pay agreement the customer ended. Ask for another card. |
 | `409` | `plan-price-unavailable` | — | The customer's price sheet has no price for this item and frequency. Leave it to the merchant. |
-| `409` | `no-shipping-to-address` | `country_code`, `province_code`, `reason` | No shipping method of the plan can deliver this start. `reason` says why: `no-method-reaches-destination` when no method reaches the address, `price-outside-method-conditions` when the address's methods exist but none of their subtotal conditions takes the price. Both are the merchant's shipping plan to change. |
+| `409` | `no-shipping-to-address` | `country_code`, `province_code`, `rule` | No shipping method of the plan can deliver this start. `province_code` is there when the address had one. `rule` says why: `no-method-reaches-destination` when no method reaches the address, `price-outside-method-conditions` when the address's methods exist but none of their subtotal conditions takes the price. Both are the merchant's shipping plan to change. |
 | `409` | `shopify-refused` | `platform_errors` | Shopify refused to create the subscription contract. No subscription was started, but the customer brought in from Shopify and the shipping address stay saved in Dough Dog. A retry gets the same answer, so fix what `platform_errors` names first, or leave it to a person. |
 
 The request itself:
 
 | Status | `code` | `details` | What your signup does |
 | --- | --- | --- | --- |
-| `400` | `invalid-request` | `issues` | The body is malformed, for example a bare number for a Shopify id, a `country_code` that isn't two upper-case letters, both `product_id` and `product_type_id`, or `actor.on_behalf_of_customer_id`, which the start refuses. Fix each field `issues` names. |
+| `400` | `invalid-request` | `issues` | The body is malformed, for example a bare number for a Shopify id, a `country_code` that isn't two upper-case letters, a missing `province_code` when `country_code` is `US` or `CA`, both `product_id` and `product_type_id`, or `actor.on_behalf_of_customer_id`, which the start refuses. Fix each field `issues` names. |
 | `400` | `missing-idempotency-key` | — | Add the `Idempotency-Key` header. |
 | `403` | `initiator-not-allowed` | `allowed_initiators` | Your key may not act as this initiator, or you sent `agent`. Send one of `allowed_initiators`. |
 | `403` | `insufficient-scope` | `required_scope` | Your key lacks `subscriptions:create`. Ask Dough Dog for a key that holds it. |
@@ -287,7 +288,7 @@ The request itself:
 
 A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404` or a `409`, is stored with its key: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Treat a code that isn't in these tables by its status: an unknown `409` is still a refusal.
 
-`list_plans` refuses less: `400 invalid-request` for a `ship_to_country` that isn't two upper-case letters or a `ship_to_province` without a `ship_to_country`, and `400 invalid-cursor` for a cursor it can't read.
+`list_plans` refuses less: `400 invalid-request` for a `ship_to_country` that isn't two upper-case letters, a `ship_to_province` without a `ship_to_country`, or a `US` or `CA` `ship_to_country` without a `ship_to_province`, and `400 invalid-cursor` for a cursor it can't read.
 
 A key that the gateway refuses gets a `401` or `403` with a `{"message": "..."}` body and no `error.code`. Nothing ran: once the key works, retry with the same `Idempotency-Key`. See [Refused at the gateway](/api-reference/conventions#refused-at-the-gateway).
 
@@ -298,6 +299,7 @@ One signup, one key. The same `Idempotency-Key` always answers with the subscrip
 - **The first request started the subscription.** You get `200` with that subscription. No second subscription is started.
 - **The first request is still running.** You get `409 request-in-progress`. Retry after `Retry-After` seconds.
 - **`503 outcome-unknown`.** The subscription may have been started, and Dough Dog couldn't confirm it. Retry with the same key: the retry finishes the same subscription and starts no second contract.
+- **An earlier attempt was cancelled partway.** When an attempt's release was marked but not finished, the retry finishes the release, cancelling the contract that attempt started. It then starts afresh, with every check run again, so it can answer a refusal from [Handle a refusal](#handle-a-refusal) or `503 outcome-unknown` again. Retry `503 outcome-unknown` with the same key.
 - **`503 service-unavailable`.** Nothing was written. Retry with the same key after `Retry-After` seconds.
 - **`429`.** The gateway refused the request before anything ran. Back off, starting at 1 second and doubling up to 30 seconds, with jitter. See [Rate limits](/api-reference/conventions#rate-limits).
 
