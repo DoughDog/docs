@@ -64,7 +64,7 @@ mutation {
 
 Keep the payment method's `id`, such as `gid://shopify/CustomerPaymentMethod/abc123`. It's the `payment_method_id` you send in step 5.
 
-## 3. Read the card until it's ready
+## 3. Read the card until it is ready
 
 Shopify imports the card after the mutation returns. Until then, the payment method has no `instrument`. Read it until it has one, or until it's revoked:
 
@@ -233,7 +233,7 @@ If Shopify is still importing the card, the start is refused:
 }
 ```
 
-Nothing was started. Read the card again as in [step 3](#3-read-the-card-until-its-ready) until it's ready, then send the same body with a **new** `Idempotency-Key`. The old key would replay this refusal. There is no `retry_after_seconds`: the wait depends on Shopify.
+Nothing was started. Read the card again as in [step 3](#3-read-the-card-until-it-is-ready) until it's ready, then send the same body with a **new** `Idempotency-Key`. The old key would replay this refusal. There is no `retry_after_seconds`: the wait depends on Shopify.
 
 ## 6. Read the subscription back
 
