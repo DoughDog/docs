@@ -25,13 +25,24 @@ Your signup makes these calls:
 
 - **A key with `subscriptions:create` and `subscriptions:read`.** `start_subscription` needs `subscriptions:create`, which no other scope grants. `list_plans`, `get_subscription` and `whoami` need `subscriptions:read`. Call [`whoami`](/api-reference/me/whoami): `features` lists `start` only when your key holds `subscriptions:create`.
 - **An initiator the start takes.** `start_subscription` takes `customer`, `merchant-staff` and `automation`. Send `customer` when the subscriber signs up on your page. `agent` gets `403 initiator-not-allowed`, even from a key issued for it. `whoami` lists your key's initiators in `key.allowed_initiators`.
-- **A Shopify app on the store that can import cards.** Steps 1 to 3 call Shopify's Admin GraphQL API with your own app, not Dough Dog. Importing a card needs the `write_customer_payment_methods` access scope, which Shopify approves. Ask Shopify for it before you build.
+- **A Shopify app on the store that can import cards.** Steps 1 to 3 call Shopify's Admin GraphQL API with your own app, not Dough Dog. Creating the customer needs the `write_customers` access scope, and importing a card needs `write_customer_payment_methods` as well. Shopify approves the second. Ask Shopify for it before you build.
+- **The merchant's Stripe account connected to the store.** Without it, Shopify can revoke the imported card with `revokedReason` `STRIPE_GATEWAY_NOT_ENABLED`, and asking the subscriber for another card won't help. Ask the merchant to connect Stripe before you build.
 - **The store's time zone.** `first_box_date` is a calendar date in the store's time zone, not yours. `whoami` gives it in `tenant.time_zone`.
 - **A test customer.** Start your first subscriptions for a test customer of the merchant's own store, with a first box date far enough ahead to cancel before it. The merchant sees every effect in their Shopify admin.
 
 ## 1. Create the customer in Shopify
 
-Create the customer with the email they signed up with:
+Look the customer up by email first, since `customerCreate` fails for someone the store already has:
+
+```graphql
+query {
+  customers(first: 1, query: "email:customer@example.com") {
+    nodes { id }
+  }
+}
+```
+
+If it returns a customer, keep its `id` and go on to step 2. Otherwise create the customer with the email they signed up with:
 
 ```graphql
 mutation {
@@ -66,20 +77,23 @@ Keep the payment method's `id`, such as `gid://shopify/CustomerPaymentMethod/abc
 
 ## 3. Read the card until it is ready
 
-Shopify imports the card after the mutation returns. Until then, the payment method has no `instrument`. Read it until it has one, or until it's revoked:
+Shopify imports the card after the mutation returns. Until then, the payment method has no `instrument`. Read it until it has a real one, or until it's revoked:
 
 ```graphql
 query {
   customerPaymentMethod(id: "gid://shopify/CustomerPaymentMethod/abc123", showRevoked: true) {
     id
-    instrument { __typename }
+    instrument {
+      __typename
+      ... on CustomerCreditCard { brand }
+    }
     revokedAt
     revokedReason
   }
 }
 ```
 
-- **`instrument`** isn't `null`: the card is ready. Go on to step 4.
+- **`instrument`** isn't `null` and, for a card, its `brand` isn't `bogus`: the card is ready. Go on to step 4. Shopify's import can first answer with a placeholder instrument whose brand is `bogus`. Don't treat it as ready. Shopify doesn't say whether a later read can return it too, so check the brand on every read.
 - **`revokedAt`** isn't `null`: Shopify revoked the card. Ask the subscriber for another card, and import it as in step 2.
 - **Both are `null`**: the import is still running. Read it again after a few seconds.
 
@@ -129,7 +143,7 @@ Build your signup page from this list:
 
 - **`plans`** holds only what can be started now. A plan, an item or a frequency option that `start_subscription` would refuse as `plan-not-offered` isn't listed.
 - **`items`** are what a subscriber can be sent. On a `fixed` plan, each item is one `product`. On a `dynamic` plan, each item is a `product_type`, and Dough Dog picks the products for each box. Exactly one of the two is set.
-- **`options`** is the option the subscriber picks, such as their size. An item has one option at most, and can have none. On a `fixed` plan, it's the option the product's variants fill: a product sold only in Shopify's default variant lists `Title` with the value `Default Title`, which you send back in step 5.
+- **`options`** is the option the subscriber picks, such as their size. An item has one option at most, and can have none. On a `fixed` plan, it's the option the product's variants fill. A product sold only in Shopify's default variant, with the option `Title` and the value `Default Title`, has no option: its `options` is empty. A `Title` option with values of its own is listed like any other.
 - **`frequencies`** are how often a box ships. Each has its own `id`, which stays the same when the merchant edits or publishes the plan again.
 - **`price`** is a "from" price: the lowest among the sizes the options can select, from the store's default price sheet. Show it as "from $25.00". The subscriber's own size can cost more.
 - **`shipping`** is the shipping to the destination you passed, at `price`. It's `0` when no shipping plan holds the plan, and `null` on every frequency option when you pass no destination. A frequency option is left out when no shipping method reaches the destination, or when every method that does refuses its price.
@@ -171,11 +185,11 @@ curl -X POST https://api.doughdog.co/v1/subscriptions \
 
 - **`external_customer_id`** and **`payment_method_id`** are the full GIDs Shopify returned in steps 1 and 2. A bare number gets `400 invalid-request`.
 - **`plan_id`**, **`frequency_id`** and one of **`product_id`** and **`product_type_id`** are the ids from step 4: the plan's `id`, the frequency option's `id`, and the item's `product.id` or `product_type.id`. Send exactly one of `product_id` and `product_type_id`, matching the item.
-- **`options`** holds one entry when the item lists options: the option's `name` and the value the subscriber picked, `Title` and `Default Title` included. Leave it out when the item lists none.
+- **`options`** holds one entry when the item lists options: the option's `name` and the value the subscriber picked. Leave it out when the item lists none, as for a product sold only as `Default Title`: sending `Title` for it gets `400 invalid-option-name`.
 - **`shipping_address`** needs `first_name`, `last_name`, `address1`, `city`, `country_code` and `zip`. `country_code` is ISO 3166-1 alpha-2 in upper case: `US`, not `us`. Anything but two upper-case letters gets `400 invalid-request`. `province_code` is required when `country_code` is `US` or `CA`: without it the start gets `400 invalid-request`, before anything is read. For `US`, `province_code` is the code of a state, DC, a territory the USPS serves or a military code, such as `NY`: a name such as `Illinois` gets `400 invalid-request`. For `US`, `zip` is five digits, or ZIP+4 as `12345-6789`. Outside the US, both are taken as typed. Send the same country and province you passed to `list_plans`, so the shipping matches what you showed.
 - **`first_box_date`** is the first box's ship date, and the day Dough Dog charges for it, as `YYYY-MM-DD` in the store's time zone. It can fall from today plus the store's lead time for building a box to today plus one delivery interval of the frequency. A date outside that window is refused with the window in `details`: see [Handle a refusal](#handle-a-refusal).
 - **`actor.note`** (up to 500 characters) is kept with the start, for the merchant. Put your signup's reference in it.
-- **`Idempotency-Key`** is a new random value, such as a UUID, for each signup. Make it once, when the subscriber submits, and store it with the signup, so a double-click or a reload sends the same key. See [Retry safely](#retry-safely).
+- **`Idempotency-Key`** is a new random value, such as a UUID, for each signup. Make it once, when the subscriber submits, and store it with the signup, together with the body you sent, so a double-click or a reload sends the same key and the same body. If the subscriber changes a choice and submits again, send the stored body with the stored key, not the new one: see `idempotency-key-reused` in [Handle a refusal](#handle-a-refusal). See [Retry safely](#retry-safely).
 
 There is no price in the body. Dough Dog prices the subscription itself.
 
@@ -283,10 +297,10 @@ The request itself:
 | `400` | `missing-idempotency-key` | — | Add the `Idempotency-Key` header. |
 | `403` | `initiator-not-allowed` | `allowed_initiators` | Your key may not act as this initiator, or you sent `agent`. Send one of `allowed_initiators`. |
 | `403` | `insufficient-scope` | `required_scope` | Your key lacks `subscriptions:create`. Ask Dough Dog for a key that holds it. |
-| `409` | `idempotency-key-reused` | `original_request_id` | This key already went with a different request, whose id is `original_request_id`. A key that started a subscription keeps it for good, not for 24 hours. Send a new key. |
+| `409` | `idempotency-key-reused` | `original_request_id` | This key already went with a different request, whose id is `original_request_id`, and that request may have started a subscription. A key that started one keeps it for good, not for 24 hours. Send the first body again with this key. A `200` is this signup's subscription: keep it, and don't start another. Send a new key only if it answers a refusal. |
 | `409` | `request-in-progress` | `retry_after_seconds` | A request with this key is still running. Wait `Retry-After` seconds, then retry the same request with the same key. |
 
-A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404` or a `409`, is stored with its key: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Treat a code that isn't in these tables by its status: an unknown `409` is still a refusal.
+A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404` or a `409`, is stored with its key: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. `409 idempotency-key-reused` is another: don't answer it with a new key, as its row says. Treat a code that isn't in these tables by its status: an unknown `409` is still a refusal.
 
 `list_plans` refuses less: `400 invalid-request` for a `ship_to_country` that isn't two upper-case letters, a `ship_to_province` without a `ship_to_country`, or a `US` or `CA` `ship_to_country` without a `ship_to_province`, and `400 invalid-cursor` for a cursor it can't read.
 
@@ -303,7 +317,7 @@ One signup, one key. The same `Idempotency-Key` always answers with the subscrip
 - **`503 service-unavailable`.** Nothing was written. Retry with the same key after `Retry-After` seconds.
 - **`429`.** The gateway refused the request before anything ran. Back off, starting at 1 second and doubling up to 30 seconds, with jitter. See [Rate limits](/api-reference/conventions#rate-limits).
 
-Switch to a new key only after a refusal, never after a `5xx` or no answer: a new key for a start that landed could start a second subscription.
+Switch to a new key only after a refusal, never after a `5xx` or no answer: a new key for a start that landed could start a second subscription. A `409 idempotency-key-reused` is not a refusal of that kind: the key's first request may have started the subscription, so send that request's body again with the same key first.
 
 ## Next steps
 
