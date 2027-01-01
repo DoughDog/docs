@@ -36,13 +36,13 @@ Look the customer up by email first, since `customerCreate` fails for someone th
 
 ```graphql
 query {
-  customers(first: 1, query: "email:customer@example.com") {
-    nodes { id }
+  customerByIdentifier(identifier: { emailAddress: "customer@example.com" }) {
+    id
   }
 }
 ```
 
-If it returns a customer, keep its `id` and go on to step 2. Otherwise create the customer with the email they signed up with:
+If it returns a customer, keep its `id` and go on to step 2. A `null` answer means no customer has that email, so create the customer with the email they signed up with:
 
 ```graphql
 mutation {
