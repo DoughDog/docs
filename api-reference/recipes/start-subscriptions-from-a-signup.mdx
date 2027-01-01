@@ -94,7 +94,7 @@ query {
 ```
 
 - **`instrument`** isn't `null` and, for a card, its `brand` isn't `bogus`: the card is ready. Go on to step 4. Shopify's import can first answer with a placeholder instrument whose brand is `bogus`. Don't treat it as ready. Shopify doesn't say whether a later read can return it too, so check the brand on every read.
-- **`revokedAt`** isn't `null`: Shopify revoked the card. Ask the subscriber for another card, and import it as in step 2.
+- **`revokedAt`** isn't `null`: Shopify revoked the card. Read `revokedReason`. For `STRIPE_GATEWAY_NOT_ENABLED` or `STRIPE_RETURNED_NO_PAYMENT_METHOD`, the cause is the merchant's Stripe setup, and another card won't help: send the reader to the merchant, to check the Stripe account connected to the store. For any other reason, ask the subscriber for another card, and import it as in step 2.
 - **Both are `null`**: the import is still running. Read it again after a few seconds.
 
 Dough Dog also waits a few seconds for a card that is still importing. A card that is still importing after that gets `409 payment-method-importing`: see [step 5](#a-card-still-importing).
@@ -189,7 +189,7 @@ curl -X POST https://api.doughdog.co/v1/subscriptions \
 - **`shipping_address`** needs `first_name`, `last_name`, `address1`, `city`, `country_code` and `zip`. `country_code` is ISO 3166-1 alpha-2 in upper case: `US`, not `us`. Anything but two upper-case letters gets `400 invalid-request`. `province_code` is required when `country_code` is `US` or `CA`: without it the start gets `400 invalid-request`, before anything is read. For `US`, `province_code` is the code of a state, DC, a territory the USPS serves or a military code, such as `NY`: a name such as `Illinois` gets `400 invalid-request`. For `US`, `zip` is five digits, or ZIP+4 as `12345-6789`. Outside the US, both are taken as typed. Send the same country and province you passed to `list_plans`, so the shipping matches what you showed.
 - **`first_box_date`** is the first box's ship date, and the day Dough Dog charges for it, as `YYYY-MM-DD` in the store's time zone. It can fall from today plus the store's lead time for building a box to today plus one delivery interval of the frequency. A date outside that window is refused with the window in `details`: see [Handle a refusal](#handle-a-refusal).
 - **`actor.note`** (up to 500 characters) is kept with the start, for the merchant. Put your signup's reference in it.
-- **`Idempotency-Key`** is a new random value, such as a UUID, for each signup. Make it once, when the subscriber submits, and store it with the signup, together with the body you sent, so a double-click or a reload sends the same key and the same body. If the subscriber changes a choice and submits again, send the stored body with the stored key, not the new one: see `idempotency-key-reused` in [Handle a refusal](#handle-a-refusal). See [Retry safely](#retry-safely).
+- **`Idempotency-Key`** is a new random value, such as a UUID, for each signup. Make it once, when the subscriber submits, and store it with the signup, together with the body you sent, so a double-click or a reload sends the same key and the same body. If a start got no answer or a `200` and the subscriber changes a choice and submits again, send the stored body with the stored key, not the new one: a `200` is their subscription, and the new choice doesn't start another. After a refusal that takes a new key, the new choice goes with a new key, stored with its body. The refused key replays its refusal for 24 hours, and after that the old body would run afresh, so resending it could start the old choice for a subscriber who has since picked another. See `idempotency-key-reused` in [Handle a refusal](#handle-a-refusal). See [Retry safely](#retry-safely).
 
 There is no price in the body. Dough Dog prices the subscription itself.
 
@@ -281,7 +281,7 @@ The rules of a start, in the order Dough Dog checks them:
 | `404` | `not-found` | `field`: `external_customer_id` | Shopify has no customer with this id in this store. Check the GID from step 1. |
 | `409` | `customer-email-missing` | — | The customer has no email, so they couldn't sign in to the portal. Add one in Shopify. |
 | `409` | `payment-method-not-found` | — | The customer has no payment method with this id. A card of another customer gets this too. |
-| `409` | `payment-method-revoked` | `revoked_reason` | Shopify revoked the card. Ask for another card. |
+| `409` | `payment-method-revoked` | `revoked_reason` | Shopify revoked the card. `revoked_reason` is Shopify's reason, and is left out when Shopify gave none. For `STRIPE_GATEWAY_NOT_ENABLED` or `STRIPE_RETURNED_NO_PAYMENT_METHOD`, the cause is the merchant's Stripe setup and another card won't help: send the reader to the merchant. For any other reason, ask for another card. |
 | `409` | `payment-method-importing` | `retry_with_new_key` | Shopify is still importing the card. See [A card still importing](#a-card-still-importing). |
 | `409` | `payment-method-expired` | — | The card has expired. Ask for another card. |
 | `409` | `payment-method-inactive` | — | The payment method is no longer active, such as a Shop Pay agreement the customer ended. Ask for another card. |
