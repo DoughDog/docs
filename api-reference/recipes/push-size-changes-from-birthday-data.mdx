@@ -23,7 +23,7 @@ The script makes three calls per subscriber:
 
 ## 1. Find the subscription
 
-If your data holds the customer's email, find the customer with it. You can pass `shopify_customer_id` instead, but not both.
+If your data holds the customer's email, find the customer with it. You can pass `external_customer_id` instead, but not both.
 
 ```bash
 curl "https://api.doughdog.co/v1/customers?email=parent@example.com" \
@@ -37,11 +37,13 @@ curl "https://api.doughdog.co/v1/customers?email=parent@example.com" \
       "id": "22222222-2222-4222-8222-222222222222",
       "email": "parent@example.com",
       "name": "Alex Example",
-      "shopify_customer_id": "1234567890",
+      "external_customer_id": "gid://shopify/Customer/1234567890",
       "subscriptions": [
         {
           "id": "11111111-1111-4111-8111-111111111111",
           "status": "active",
+          "customer_id": "22222222-2222-4222-8222-222222222222",
+          "plan_id": "99999999-9999-4999-8999-999999999999",
           "is_gift": false,
           "is_prepaid": false,
           "group_id": null,
@@ -55,9 +57,9 @@ curl "https://api.doughdog.co/v1/customers?email=parent@example.com" \
           "frequency": { "count": 1, "interval": "month" },
           "billing_frequency": { "count": 1, "interval": "month" },
           "paused_until": null,
-          "shopify_contract_id": "9876543210",
+          "external_subscription_id": "gid://shopify/SubscriptionContract/9876543210",
           "created_at": "2026-10-01T12:00:00.000Z",
-          "next_box": { "ship_date": "2027-01-12", "state": "open" }
+          "next_box": { "ship_date": "2027-01-12", "status": "open" }
         }
       ]
     }
@@ -88,7 +90,7 @@ curl https://api.doughdog.co/v1/subscriptions/11111111-1111-4111-8111-1111111111
     { "name": "Size", "current": "Small", "values": ["Large", "Medium", "Small"] }
   ],
   "actions": {
-    "options_change": { "allowed": true, "details": { "applies_to": "following-box" } }
+    "update_options": { "allowed": true, "details": { "applies_to": "following-box" } }
   }
 }
 ```
@@ -97,17 +99,17 @@ Decide from this answer whether to write:
 
 - **`current`** is the size today. If it already is the new size, skip the write, unless an earlier write answered `following-box` and you're trying again for the next box (see [step 3](#3-write-the-new-size)). This check is for a new change only: if you stored a key for this birthday and have no final answer under it, retry with that key without this check. The size may be stored while the box's re-pick wasn't queued yet, and the retry finishes it.
 - **`values`** are the sizes offered for it. If your new size isn't in the list, don't send it: map it to a listed value, or flag the subscriber for a person.
-- **`actions.options_change.allowed`** says whether a change is allowed now. When it's `false`, skip the write. `reason` says why, and [Handle a refusal](#handle-a-refusal) says what to do about each code.
+- **`actions.update_options.allowed`** says whether a change is allowed now. When it's `false`, skip the write. `reason` says why, and [Handle a refusal](#handle-a-refusal) says what to do about each code.
 
   The read judges the change for your key's `default_initiator` (see [`whoami`](/api-reference/me/whoami)), not for the initiator your script writes as. On a gift, a key whose default is `customer` or `agent` reads `gift-role-required`, where your write would answer `gift-not-permitted`. Treat both as a gift: flag it for a person.
-- **`actions.options_change.details.applies_to`** says which box a change would reach: `next-box` or `following-box`.
+- **`actions.update_options.details.applies_to`** says which box a change would reach: `next-box` or `following-box`.
 
 A cancelled subscription answers like this (shortened):
 
 ```json
 {
   "actions": {
-    "options_change": {
+    "update_options": {
       "allowed": false,
       "reason": "not-active",
       "details": { "status": "cancelled" }
@@ -152,13 +154,17 @@ The answer is `200`:
   "next_box": {
     "order_id": "44444444-4444-4444-8444-444444444444",
     "ship_date": "2027-01-12",
-    "state": "open",
+    "status": "open",
     "items": [
       {
-        "item_id": "55555555-5555-4555-8555-555555555555",
+        "id": "55555555-5555-4555-8555-555555555555",
         "type": "swapped",
         "quantity": 1,
-        "product": { "id": "66666666-6666-4666-8666-666666666666", "title": "Monthly box - Stripes" },
+        "product": {
+          "id": "66666666-6666-4666-8666-666666666666",
+          "external_product_id": "gid://shopify/Product/5555555555",
+          "title": "Monthly box - Stripes"
+        },
         "variant": {
           "id": "gid://shopify/ProductVariant/1234567890",
           "title": "Small",
@@ -224,7 +230,7 @@ A refused write changes nothing. Branch on `error.code` and `error.details`, nev
 
 A `401`, a `403`, `400 invalid-request` and `400 missing-idempotency-key` are answered before the key is used, so nothing is stored under it: fix the cause and retry with the same key. Any other refusal, such as a `404`, a `409` or an `invalid-option-value`, is stored with its key, so the same key would replay it for 24 hours: send the next attempt with a new key. The exceptions are `409 request-in-progress` and a `429`: retry those, and any `5xx`, with the same key. Never switch keys while an earlier attempt under the old key may still be running: after a `5xx` or no answer, retry that key until it answers something other than `409 request-in-progress`. Then read the options again before you send under a new key: that attempt may have landed. Treat a code that isn't in this table by its status: an unknown `409` is still a refusal.
 
-The two reads refuse less. `get_subscription_options` answers `404 not-found` for an id that isn't in this store. `find_customer` answers `400` when the lookup is malformed: `lookup-param-required` with neither `email` nor `shopify_customer_id`, `lookup-ambiguous` with both, and `invalid-request` for an empty email or a Shopify id in neither form.
+The two reads refuse less. `get_subscription_options` answers `404 not-found` for an id that isn't in this store. `find_customer` answers `400` when the lookup is malformed: `lookup-param-required` with neither `email` nor `external_customer_id`, `lookup-ambiguous` with both, and `invalid-request` for an empty email or an `external_customer_id` in neither form.
 
 A key that the gateway refuses gets a `401` or `403` with a `{"message": "..."}` body and no `error.code`. Nothing ran: once the key works, retry with the same `Idempotency-Key`. See [Refused at the gateway](/api-reference/conventions#refused-at-the-gateway).
 
