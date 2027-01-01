@@ -124,7 +124,8 @@
             "pages": [
               "api-reference/recipes/skip-and-swap-from-a-helpdesk-macro",
               "api-reference/recipes/push-size-changes-from-birthday-data",
-              "api-reference/recipes/firm-orders-into-a-wms"
+              "api-reference/recipes/firm-orders-into-a-wms",
+              "api-reference/recipes/start-subscriptions-from-a-signup"
             ]
           },
           {

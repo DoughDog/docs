@@ -7,6 +7,13 @@ Each release has an entry with its version and date. The version matches `api_ve
 
 Version 1.0.0 ships with every operation in Beta. From then on, each change to a Beta operation, its removal included, is listed here at least a week before it ships, unless it fixes a security hole. That notice is an entry of its own, dated the day it's posted, and names the operation, the change and the release it ships in. Each promotion to stable is listed with its release. See [Versions and changes](/api-reference/conventions#versions-and-changes).
 
+<Update label="2026-12-31" description="v0.1.0">
+  Three new Beta operations, two of them in a new job:
+
+  - **Start**: `list_plans` and `start_subscription`. `list_plans` lists the plans a new subscriber can sign up for, with each frequency option's price and its shipping to an address. `start_subscription` starts a subscription for a customer whose card is saved in Shopify, with no checkout and no box at signup. It needs the new `subscriptions:create` scope, which no other scope grants, and an `Idempotency-Key`. See [Start subscriptions from your own signup](/api-reference/recipes/start-subscriptions-from-a-signup).
+  - **Next box**: `list_pause_reasons`. It lists the reasons a `customer` or `agent` pause takes as `reason_id`: the merchant's live reasons, then `other`, which takes the subscriber's words as `comment`.
+</Update>
+
 <Update label="2026-12-08" description="v0.1.0">
   The first version of the Dough Dog API, at `https://api.doughdog.co/v1`. Until version 1.0.0, any part of it can change, and a change can ship without a new entry here.
 
